@@ -3,7 +3,7 @@ package sollecitom.libs.pillar.messaging.conventions
 import sollecitom.libs.swissknife.messaging.domain.message.properties.MessagePropertyNames
 
 /** Acme-specific message property names, defining how event metadata is encoded in message headers. */
-object AcmeMessagePropertyNames : MessagePropertyNames {
+object AcmeMessagePropertyNames : MessagingConventions {
 
     override val forEvents: MessagePropertyNames.ForEvents get() = EventMessagePropertyNames
 

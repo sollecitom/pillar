@@ -1,4 +1,4 @@
-package sollecitom.libs.pillar.acme.conventions
+package sollecitom.libs.pillar.messaging.conventions
 
 import sollecitom.libs.swissknife.messaging.domain.message.properties.MessagePropertyNames
 

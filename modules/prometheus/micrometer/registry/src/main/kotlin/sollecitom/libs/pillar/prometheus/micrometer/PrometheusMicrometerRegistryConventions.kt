@@ -1,6 +1,6 @@
 package sollecitom.libs.pillar.prometheus.micrometer
 
-import sollecitom.libs.pillar.acme.conventions.MonitoringConventions
+import sollecitom.libs.pillar.service.conventions.MonitoringConventions
 import io.micrometer.core.instrument.binder.MeterBinder
 import io.micrometer.core.instrument.binder.jvm.*
 import io.micrometer.core.instrument.binder.system.DiskSpaceMetrics

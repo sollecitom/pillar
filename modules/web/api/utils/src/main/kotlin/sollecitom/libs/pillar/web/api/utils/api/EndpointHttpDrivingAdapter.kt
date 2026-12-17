@@ -1,7 +1,7 @@
 package sollecitom.libs.pillar.web.api.utils.api
 
 import io.micrometer.core.instrument.MeterRegistry
-import org.http4k.config.Environment
+import sollecitom.libs.swissknife.configuration.domain.Environment
 import org.http4k.core.Request
 import sollecitom.libs.swissknife.core.domain.networking.Port
 import sollecitom.libs.swissknife.core.utils.CoreDataGenerator

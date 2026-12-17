@@ -1,5 +1,7 @@
-package sollecitom.libs.pillar.messaging.domain.event.processing
+package sollecitom.libs.pillar.messaging.implementation.event.processing
 
+import sollecitom.libs.pillar.messaging.domain.event.processing.EventHandler
+import sollecitom.libs.pillar.messaging.domain.event.processing.byType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart.LAZY
 import kotlinx.coroutines.SupervisorJob
@@ -10,10 +12,9 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import sollecitom.libs.pillar.messaging.conventions.AcmeMessagePropertyNames
-import sollecitom.libs.pillar.messaging.domain.message.processWithForkedContext
+import sollecitom.libs.pillar.messaging.implementation.message.processWithForkedContext
 import sollecitom.libs.swissknife.core.domain.lifecycle.ProcessHalter
 import sollecitom.libs.swissknife.core.utils.CoreDataGenerator
-import sollecitom.libs.swissknife.correlation.core.domain.context.InvocationContext
 import sollecitom.libs.swissknife.ddd.domain.Event
 import sollecitom.libs.swissknife.ddd.domain.EventProcessor
 import sollecitom.libs.swissknife.logger.core.loggable.Loggable
@@ -49,18 +50,20 @@ private class MessagingEventProcessor<in EVENT : Event>(
         }
     }
 
-    private suspend fun ReceivedMessage<EVENT>.consume() = if (isHandled()) {
-        ensureDecodable()
-        retryingInPlace { processWithForkedContext { process(it) } }
-    } else {
+    private suspend fun ReceivedMessage<EVENT>.consume() {
+        val declared = decoding { with(propertyNames) { eventType() } }
+        if (declared.name in handledNames) {
+            // A version mismatch cannot recover by retrying the same bytes in this process.
+            decoding {
+                check(declared in handler.handledTypes) { "Unsupported event type ${declared.stringValue}" }
+                check(value.type == declared) { "Event type does not match its message header" }
+            }
+            retryingInPlace { processWithForkedContext { handler(it) } }
+        }
         retryingInPlace { acknowledge() }
     }
 
     private val ReceivedMessage<EVENT>.rawEventType get() = properties[propertyNames.forEvents.type]
-
-    private fun ReceivedMessage<EVENT>.isHandled() = decoding { with(propertyNames) { eventType() }.name in handledNames }
-
-    private fun ReceivedMessage<EVENT>.ensureDecodable() = decoding { value }
 
     private fun <RESULT> ReceivedMessage<EVENT>.decoding(action: () -> RESULT): RESULT = try {
         action()
@@ -81,13 +84,6 @@ private class MessagingEventProcessor<in EVENT : Event>(
                 retryDelay = (retryDelay * 2).coerceAtMost(maximumRetryDelay)
             }
         }
-    }
-
-    context(_: InvocationContext<*>)
-    private suspend fun process(message: ReceivedMessage<EVENT>) {
-
-        handler(message)
-        message.acknowledge()
     }
 
     override suspend fun start() {

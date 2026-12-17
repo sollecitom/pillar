@@ -1,4 +1,4 @@
-package sollecitom.libs.pillar.messaging.domain.message
+package sollecitom.libs.pillar.messaging.implementation.message
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart

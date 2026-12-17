@@ -7,7 +7,7 @@ import io.micrometer.core.instrument.binder.MeterBinder
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS
-import sollecitom.libs.pillar.acme.conventions.MonitoringConventions
+import sollecitom.libs.pillar.service.conventions.MonitoringConventions
 
 @TestInstance(PER_CLASS)
 class PrometheusMicrometerRegistryConventionsTests : MonitoringConventions {

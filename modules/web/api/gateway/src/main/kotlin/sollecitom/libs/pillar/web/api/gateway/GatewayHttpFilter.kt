@@ -24,7 +24,17 @@ object GatewayHttpFilter : Loggable() {
 
     /** Builds the request filter chain for the gateway: error catching, metrics, JWT parsing, context forwarding, and logging. */
     context(_: HttpApiDefinition, time: CoreDataGenerator)
-    fun forRequests(meterRegistry: MeterRegistry, jwtProcessorConfiguration: JwtProcessor.Configuration, issuerForDomain: (String) -> JwtParty): Filter = ServerFilters.catchAndLogErrors
+    fun forRequests(meterRegistry: MeterRegistry, jwtProcessorConfiguration: JwtProcessor.Configuration, issuerForDomain: (String) -> JwtParty): Filter =
+        forRequests(meterRegistry, jwtProcessorConfiguration, issuerForDomain, audienceForDomain = { it })
+
+    /** Resolve issuer and audience from trusted configuration. Reject unknown authorities in the resolver. */
+    context(api: HttpApiDefinition, time: CoreDataGenerator)
+    fun forRequests(
+        meterRegistry: MeterRegistry,
+        jwtProcessorConfiguration: JwtProcessor.Configuration,
+        issuerForDomain: (String) -> JwtParty,
+        audienceForDomain: (String) -> String
+    ): Filter = ServerFilters.catchAndLogErrors
         .then(
             CatchLensFailure { request: Request, lensFailure: LensFailure ->
                 val errorDescription = lensFailure.failures.joinToString("; ")
@@ -34,7 +44,10 @@ object GatewayHttpFilter : Loggable() {
         )
         .then(ServerFilters.MicrometerMetrics.RequestTimer(meterRegistry = meterRegistry, clock = time.javaClock))
         .then(DebuggingFilters.PrintRequestAndResponse().inIntelliJOnly())
-        .then(InvocationContextFilters.parseInvocationContextFromRequest(issuerForDomain = issuerForDomain, jwtProcessorConfiguration = jwtProcessorConfiguration))
+        .then(GatewayInvocationContextFilter(
+            api.headerNames, GatewayInvocationContextFilter.defaultCacheExpiry, GatewayInvocationContextFilter.defaultCacheMaximumSize,
+            jwtProcessorConfiguration, issuerForDomain, time, time, time, audienceForDomain
+        ))
         .then(InvocationContextFilters.parseInvocationContextFromGatewayHeader())
         .then(InvocationContextFilters.addInvocationContextToLoggingStack())
 

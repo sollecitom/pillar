@@ -1,8 +1,10 @@
 plugins {
-    id("sollecitom.kotlin-library-conventions")
+    id("sollecitom.kotlin-shared-conventions")
     id("sollecitom.maven-publish-conventions")
 }
 
 dependencies {
-    api(projects.messagingConventions)
+    api(libs.swissknife.messaging.domain)
+    api(libs.swissknife.ddd.domain)
+    api(libs.swissknife.json.utils)
 }

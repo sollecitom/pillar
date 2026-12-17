@@ -1,7 +1,5 @@
 package sollecitom.libs.pillar.web.api.gateway
 
-import com.google.common.cache.Cache
-import com.google.common.cache.CacheBuilder
 import org.http4k.core.*
 import org.http4k.lens.Header
 import org.http4k.lens.bearerToken
@@ -39,11 +37,8 @@ import sollecitom.libs.swissknife.correlation.core.domain.trace.InvocationTrace
 import sollecitom.libs.swissknife.correlation.core.domain.trace.Trace
 import sollecitom.libs.swissknife.http4k.utils.ipAddress
 import sollecitom.libs.swissknife.http4k.utils.lens.USER_AGENT
-import sollecitom.libs.swissknife.jwt.domain.JWT
 import sollecitom.libs.swissknife.jwt.domain.JwtParty
 import sollecitom.libs.swissknife.jwt.domain.JwtProcessor
-import sollecitom.libs.swissknife.jwt.domain.isValidAtTime
-import sollecitom.libs.swissknife.jwt.jose4j.processor.newJwtProcessor
 import sollecitom.libs.swissknife.jwt.jose4j.processor.newJwtProcessorConfiguration
 import sollecitom.libs.swissknife.lens.core.extensions.identity.id
 import sollecitom.libs.swissknife.lens.correlation.extensions.toggles.toggleValue
@@ -56,30 +51,29 @@ import sollecitom.libs.swissknife.web.client.info.domain.ClientInfo
 import java.util.*
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
-import kotlin.time.toJavaDuration
 
 /**
  * Creates a filter that builds an [InvocationContext] directly from the HTTP request, parsing JWT bearer tokens,
- * trace headers, toggles, and locale. Verified JWTs are cached to avoid repeated verification.
+ * trace headers, toggles, and locale. The expected audience defaults to the request authority. Verified JWTs are cached to avoid repeated verification.
  */
 context(api: HttpApiDefinition, random: RandomGenerator, time: TimeGenerator, ids: UniqueIdGenerator)
 fun InvocationContextFilters.parseInvocationContextFromRequest(jwtProcessorConfiguration: JwtProcessor.Configuration = newJwtProcessorConfiguration(), cacheExpiry: Duration = GatewayInvocationContextFilter.defaultCacheExpiry, cacheMaximumSize: Long = GatewayInvocationContextFilter.defaultCacheMaximumSize, issuerForDomain: (String) -> JwtParty): Filter = parseInvocationContextFromRequest(headerNames = api.headerNames, cacheExpiry = cacheExpiry, cacheMaximumSize = cacheMaximumSize, issuerForDomain = issuerForDomain, jwtProcessorConfiguration = jwtProcessorConfiguration, randomGenerator = random, timeGenerator = time, uniqueIdGenerator = ids)
 
 /**
  * Creates a filter that builds an [InvocationContext] directly from the HTTP request with explicit dependencies.
- * Parses JWT bearer tokens, trace headers, toggles, and locale. Verified JWTs are cached.
+ * Parses JWT bearer tokens, trace headers, toggles, and locale. The expected audience defaults to the request authority. Verified JWTs are cached.
  */
 fun InvocationContextFilters.parseInvocationContextFromRequest(headerNames: HttpHeaderNames, cacheExpiry: Duration = GatewayInvocationContextFilter.defaultCacheExpiry, cacheMaximumSize: Long = GatewayInvocationContextFilter.defaultCacheMaximumSize, issuerForDomain: (String) -> JwtParty, jwtProcessorConfiguration: JwtProcessor.Configuration, randomGenerator: RandomGenerator, timeGenerator: TimeGenerator, uniqueIdGenerator: UniqueIdGenerator): Filter = GatewayInvocationContextFilter(headerNames, cacheExpiry, cacheMaximumSize, jwtProcessorConfiguration, issuerForDomain, randomGenerator, timeGenerator, uniqueIdGenerator)
 
-internal class GatewayInvocationContextFilter(override val headerNames: HttpHeaderNames, private val cacheExpiry: Duration, private val cacheMaximumSize: Long, private val jwtProcessorConfiguration: JwtProcessor.Configuration, private val issuerForDomain: (String) -> JwtParty, randomGenerator: RandomGenerator, timeGenerator: TimeGenerator, uniqueIdGenerator: UniqueIdGenerator) : Filter, HttpApiDefinition, RandomGenerator by randomGenerator, TimeGenerator by timeGenerator, UniqueIdGenerator by uniqueIdGenerator {
+internal class GatewayInvocationContextFilter(override val headerNames: HttpHeaderNames, private val cacheExpiry: Duration, private val cacheMaximumSize: Long, private val jwtProcessorConfiguration: JwtProcessor.Configuration, private val issuerForDomain: (String) -> JwtParty, randomGenerator: RandomGenerator, timeGenerator: TimeGenerator, uniqueIdGenerator: UniqueIdGenerator, audienceForDomain: (String) -> String = { it }) : Filter, HttpApiDefinition, RandomGenerator by randomGenerator, TimeGenerator by timeGenerator, UniqueIdGenerator by uniqueIdGenerator {
 
     private val clientInfoAnalyzer = ClientInfoAnalyzer.instance
     private val properties = Properties(headerNames)
-    private val verifiedJwts = CacheBuilder.newBuilder().maximumSize(cacheMaximumSize).expireAfterWrite(cacheExpiry.toJavaDuration()).build<String, JWT>()
+    private val verifier = GatewayTokenVerifier(cacheMaximumSize, cacheExpiry, jwtProcessorConfiguration, issuerForDomain, audienceForDomain)
 
     override fun invoke(next: HttpHandler) = { request: Request ->
 
-        runCatching { invocationContext(request) }.map { invocationContext -> next(request.withoutAuthorization().withInvocationContext(invocationContext)) }.getOrElse { it.asResponse() }
+        runCatching { invocationContext(request) }.map { invocationContext -> next(request.withoutAuthorization().removeHeader(headerNames.correlation.invocationContext).withInvocationContext(invocationContext)) }.getOrElse { it.asResponse() }
     }
 
     private fun Request.withoutAuthorization(): Request = removeHeader("Authorization")
@@ -95,25 +89,12 @@ internal class GatewayInvocationContextFilter(override val headerNames: HttpHead
         val trace = parseTrace(request)
         val specifiedTargetTenant = parseSpecifiedTargetTenant(request)
         if (bearerToken != null) {
-            val jwt = verifiedJwts.forTokenAndDomain(bearerToken, authority)
+            val jwt = verifier.verify(bearerToken, authority, clock.now())
             val jwtParams = AcmeJwtScheme.parseParametersFromClaims(jwt.claimsAsJson)
             return jwtParams.invocationContext(origin, trace, toggles, specifiedLocale, specifiedTargetCustomer, specifiedTargetTenant)
         }
         return request.unauthenticatedInvocationContext(origin, specifiedTargetCustomer, trace, toggles, specifiedLocale, specifiedTargetTenant)
     }
-
-    private fun Cache<String, JWT>.forTokenAndDomain(token: String, domain: String): JWT = getIfNotExpired(token) ?: createAndCache(token) { parseAndVerifyJwt(token, domain) }
-
-    private fun Cache<String, JWT>.createAndCache(token: String, create: () -> JWT): JWT {
-
-        val jwt = create()
-        put(token, jwt)
-        return jwt
-    }
-
-    private fun Cache<String, JWT>.getIfNotExpired(token: String) = getIfPresent(token)?.takeIf { it.isNotExpired() }
-
-    private fun JWT.isNotExpired(): Boolean = isValidAtTime(time = clock.now())
 
     private fun Request.unauthenticatedInvocationContext(origin: Origin, specifiedTargetCustomer: Customer?, trace: Trace, toggles: Toggles, specifiedLocale: Locale?, specifiedTargetTenant: Tenant?): InvocationContext<Access.Unauthenticated> {
 
@@ -126,6 +107,8 @@ internal class GatewayInvocationContextFilter(override val headerNames: HttpHead
     private fun AcmeJwtScheme.Parameters.invocationContext(origin: Origin, trace: Trace, toggles: Toggles, specifiedLocale: Locale?, specifiedTargetCustomer: Customer?, specifiedTargetTenant: Tenant?): InvocationContext<Access.Authenticated> {
 
         val actor = actor(specifiedLocale)
+        require(specifiedTargetCustomer == null || specifiedTargetCustomer == actor.account.customer) { "Customer delegation is not authorised" }
+        require(specifiedTargetTenant == null || specifiedTargetTenant == actor.account.tenant) { "Tenant delegation is not authorised" }
         val authorization = AuthorizationPrincipal(roles = roles())
         val scope = accessScope()
         val access = actor.let { Access.Authenticated(it, origin, authorization, scope) }
@@ -184,14 +167,7 @@ internal class GatewayInvocationContextFilter(override val headerNames: HttpHead
         return specifiedTargetCustomer?.isTest ?: properties.isTest(request) ?: false
     }
 
-    private fun parseAndVerifyJwt(token: String, domain: String): JWT {
-
-        val issuer = issuerForDomain(domain)
-        val processor = newJwtProcessor(issuer, jwtProcessorConfiguration)
-        return processor.readAndVerify(token)
-    }
-
-    private fun Throwable.asResponse() = Response(Status.BAD_REQUEST.description("Error while parsing the invocation context: $message"))
+    private fun Throwable.asResponse() = Response(Status.BAD_REQUEST.description("Invalid invocation context"))
 
     private class Properties(headerNames: HttpHeaderNames) {
 

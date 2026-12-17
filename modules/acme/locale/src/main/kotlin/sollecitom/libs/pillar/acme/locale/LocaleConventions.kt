@@ -1,4 +1,4 @@
-package sollecitom.libs.pillar.acme.conventions
+package sollecitom.libs.pillar.acme.locale
 
 import sollecitom.libs.swissknife.core.domain.locale.WithDefaultLocale
 

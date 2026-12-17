@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS
-import sollecitom.libs.pillar.acme.conventions.LoggingConventions
+import sollecitom.libs.pillar.service.conventions.LoggingConventions
 
 @TestInstance(PER_CLASS)
 class ServiceLoggingConventionsTests {

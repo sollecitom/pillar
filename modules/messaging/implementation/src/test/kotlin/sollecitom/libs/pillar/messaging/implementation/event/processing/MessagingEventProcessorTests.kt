@@ -1,5 +1,7 @@
-package sollecitom.libs.pillar.messaging.domain.event.processing
+package sollecitom.libs.pillar.messaging.implementation.event.processing
 
+import sollecitom.libs.pillar.messaging.domain.event.processing.EventHandler
+import sollecitom.libs.pillar.messaging.domain.event.processing.byType
 import assertk.assertThat
 import assertk.all
 import assertk.assertions.containsExactly
@@ -263,7 +265,7 @@ class MessagingEventProcessorTests : CoreDataGenerator by CoreDataGenerator.Comp
     }
 
     @Test
-    fun `a failure to acknowledge a handled message retries processing it`() = runTest {
+    fun `acknowledgement retry preserves the completed handler result`() = runTest {
 
         var acknowledgementAttempts = 0
         val message = testEvent1().asReceivedEventSpy { if (++acknowledgementAttempts == 1) error("The broker rejected the acknowledgement") }
@@ -276,7 +278,8 @@ class MessagingEventProcessorTests : CoreDataGenerator by CoreDataGenerator.Comp
         processor.start()
         message.awaitSuccessfulAck()
 
-        assertThat(processingAttempts).isEqualTo(2)
+        assertThat(processingAttempts).isEqualTo(1)
+        assertThat(acknowledgementAttempts).isEqualTo(2)
     }
 
     @Test
@@ -297,12 +300,14 @@ class MessagingEventProcessorTests : CoreDataGenerator by CoreDataGenerator.Comp
 
         val newerVersion = testEvent1(type = TestEvent1.TYPE.copy(version = 2.let(::IntVersion))).asReceivedEventSpy()
         val handler = CountingEventHandler(EventHandler.byType<Event>(mapOf(TestEvent1.TYPE to ProcessEvent { EventProcessingResult.Success })))
-        val processor = EventProcessor.withMessages(flowOf(newerVersion), handler, scope = backgroundScope, onFatalFailure = failingTheTest)
+        val following = testEvent1().asReceivedEventSpy()
+        val halted = CompletableDeferred<Throwable>()
+        val processor = EventProcessor.withMessages(flowOf(newerVersion, following), handler, scope = backgroundScope, onFatalFailure = halted::complete)
 
         processor.start()
-        delay(10.minutes)
-
-        assertThat(handler.invocations).isEqualTo(15)
+        assertThat(halted.await()).isInstanceOf<UndecodableMessageException>()
+        assertThat(handler.invocations).isEqualTo(0)
+        assertThat(following).wasNotAcknowledgedSuccessfully()
         assertThat(newerVersion).wasNotAcknowledgedSuccessfully()
     }
 

@@ -1,5 +1,5 @@
 plugins {
-    id("sollecitom.kotlin-library-conventions")
+    id("sollecitom.kotlin-shared-http-adapter-conventions")
     id("sollecitom.maven-publish-conventions")
 }
 
@@ -10,7 +10,7 @@ dependencies {
     api(projects.jsonSerializationCorrelationCore)
     api(libs.swissknife.http4k.server.utils)
     api(libs.swissknife.logger.core)
-    api(libs.swissknife.configuration.utils)
+    api(libs.swissknife.configuration.domain)
     api(projects.correlationLoggingUtils)
     api(libs.swissknife.ddd.domain)
     api(libs.swissknife.service.readiness.http4k)
@@ -20,10 +20,6 @@ dependencies {
     implementation(libs.http4k.server.jetty)
     implementation(libs.swissknife.kotlin.extensions)
     implementation(projects.jsonSerializationWebApi)
-    implementation(libs.swissknife.jwt.jose4j.processor)
-    implementation(libs.swissknife.jwt.jose4j.issuer)
-    implementation(libs.swissknife.jwt.jose4j.utils)
-    implementation(projects.jwtDomain)
 
     testImplementation(libs.swissknife.web.api.test.utils)
     testImplementation(libs.swissknife.test.utils)

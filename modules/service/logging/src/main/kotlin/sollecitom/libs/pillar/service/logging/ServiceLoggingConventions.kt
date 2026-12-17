@@ -1,6 +1,6 @@
 package sollecitom.libs.pillar.service.logging
 
-import sollecitom.libs.pillar.acme.conventions.LoggingConventions
+import sollecitom.libs.pillar.service.conventions.LoggingConventions
 import sollecitom.libs.swissknife.logger.core.loggable.Loggable
 
 private const val SERVICE_STARTED_LOG_MESSAGE = "--Service started--"

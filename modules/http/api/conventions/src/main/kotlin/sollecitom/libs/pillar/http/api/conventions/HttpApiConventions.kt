@@ -1,4 +1,4 @@
-package sollecitom.libs.pillar.acme.conventions
+package sollecitom.libs.pillar.http.api.conventions
 
 import sollecitom.libs.swissknife.web.api.utils.api.HttpApiDefinition
 

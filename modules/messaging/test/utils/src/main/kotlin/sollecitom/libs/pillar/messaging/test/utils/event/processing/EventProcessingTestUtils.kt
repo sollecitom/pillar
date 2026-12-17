@@ -6,7 +6,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.selects.select
 import sollecitom.libs.pillar.messaging.domain.event.processing.EventHandler
-import sollecitom.libs.pillar.messaging.domain.event.processing.withMessages
+import sollecitom.libs.pillar.messaging.implementation.event.processing.withMessages
 import sollecitom.libs.swissknife.core.utils.CoreDataGenerator
 import sollecitom.libs.swissknife.ddd.domain.Event
 import sollecitom.libs.swissknife.ddd.domain.EventProcessor

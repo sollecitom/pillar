@@ -1,4 +1,4 @@
-package sollecitom.libs.pillar.messaging.domain.event.processing
+package sollecitom.libs.pillar.messaging.implementation.event.processing
 
 import sollecitom.libs.swissknife.messaging.domain.message.Message
 

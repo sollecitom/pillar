@@ -1,10 +1,10 @@
 plugins {
-    id("sollecitom.kotlin-library-conventions")
+    id("sollecitom.kotlin-shared-conventions")
     id("sollecitom.maven-publish-conventions")
 }
 
 dependencies {
-    api(projects.acmeConventions)
+    api(projects.serviceConventions)
     api(libs.micrometer.registry.prometheus)
     api(libs.micrometer.java21)
 
