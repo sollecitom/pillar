@@ -15,8 +15,8 @@ context(generator: CoreDataGenerator)
 fun InvocationContextFilters.parseInvocationContextFromGatewayHeader(headerNames: HttpHeaderNames.Correlation): Filter = GatewayInfoContextParsingFilter(InvocationContextKeys.key, headerNames, generator)
 
 /** Creates a filter that parses the invocation context from a gateway-forwarded header, using the API definition's header names. */
-context(api: HttpApiDefinition, _: CoreDataGenerator)
-fun InvocationContextFilters.parseInvocationContextFromGatewayHeader(): Filter = parseInvocationContextFromGatewayHeader(api.headerNames.correlation)
+context(definition: HttpApiDefinition, generator: CoreDataGenerator)
+fun InvocationContextFilters.parseInvocationContextFromGatewayHeader(): Filter = parseInvocationContextFromGatewayHeader(definition.headerNames.correlation)
 
 internal class GatewayInfoContextParsingFilter(private val key: InvocationContextKeys.Key, private val headerNames: HttpHeaderNames.Correlation, coreDataGenerator: CoreDataGenerator) : Filter, CoreDataGenerator by coreDataGenerator {
 

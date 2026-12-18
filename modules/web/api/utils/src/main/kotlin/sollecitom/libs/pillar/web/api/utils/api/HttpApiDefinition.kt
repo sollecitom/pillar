@@ -8,9 +8,9 @@ import sollecitom.libs.swissknife.web.api.utils.api.HttpApiDefinition
 import sollecitom.libs.swissknife.web.api.utils.api.withInvocationContext
 
 /** Attaches the [context] as a header using the API definition's header names, encoded by [toHeaderValue]. */
-context(_: HttpApiDefinition)
+context(definition: HttpApiDefinition)
 fun Request.withInvocationContext(context: InvocationContext<*>): Request = withInvocationContext(context) { it.toHeaderValue() }
 
 /** Attaches the invocation context from the context receiver as a header, encoded by [toHeaderValue]. */
-context(_: HttpApiDefinition, context: InvocationContext<*>)
-fun Request.withInvocationContext(): Request = withInvocationContext(context)
+context(definition: HttpApiDefinition, invocationContext: InvocationContext<*>)
+fun Request.withInvocationContext(): Request = withInvocationContext(invocationContext)

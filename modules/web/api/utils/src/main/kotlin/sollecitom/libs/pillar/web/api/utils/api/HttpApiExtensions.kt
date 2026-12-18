@@ -9,5 +9,5 @@ import sollecitom.libs.swissknife.web.api.utils.api.HttpApiDefinition
 import sollecitom.libs.swissknife.web.api.utils.api.mainHttpApi
 
 /** Creates a main HTTP API with standard Acme filters (error handling, metrics, correlation context, gzip). */
-context(_: HttpApiDefinition, _: CoreDataGenerator)
+context(definition: HttpApiDefinition, generator: CoreDataGenerator)
 fun mainHttpApi(endpoints: Set<Endpoint>, requestedPort: RequestedPort, meterRegistry: MeterRegistry) = mainHttpApi(endpoints, requestedPort, StandardHttpFilter.forRequests(meterRegistry), StandardHttpFilter.forResponses())

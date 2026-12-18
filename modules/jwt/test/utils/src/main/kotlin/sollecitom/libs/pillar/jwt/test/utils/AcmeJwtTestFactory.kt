@@ -12,7 +12,7 @@ import java.net.URI
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
-context(_: RandomGenerator, _: TimeGenerator, _: UniqueIdGenerator)
+context(randomGenerator: RandomGenerator, time: TimeGenerator, ids: UniqueIdGenerator)
 fun AcmeJwtScheme.createParameters(
     user: User = User.create(),
     access: Access = Access.create(applicationRoles = setOf(AcmeRoles.customer)),
@@ -26,10 +26,10 @@ fun AcmeJwtScheme.createParameters(
     authorizationHeaderType: String = "Bearer"
 ) = AcmeJwtScheme.Parameters(user, access, isUserEmailAddressVerified, authentication, token, session, targetApplication, issuer, openIdConnectParams, authorizationHeaderType)
 
-context(_: RandomGenerator, _: TimeGenerator, ids: UniqueIdGenerator)
+context(randomGenerator: RandomGenerator, time: TimeGenerator, ids: UniqueIdGenerator)
 fun Organization.Companion.create(id: String = ids.newId.uuid.random().stringValue, name: String = "wayneindustries") = Organization(id = id, name = name)
 
-context(_: RandomGenerator, _: TimeGenerator, ids: UniqueIdGenerator)
+context(randomGenerator: RandomGenerator, time: TimeGenerator, ids: UniqueIdGenerator)
 fun User.Companion.create(id: String = ids.newId.uuid.random().stringValue, organization: Organization = Organization.create(), firstName: String = "Bruce", lastName: String = "Wayne", emailAddress: String = "$firstName.$lastName@${organization.name}.com", userName: String = emailAddress, otherNames: List<String> = emptyList()) = User(id = id, organization = organization, userName = userName, emailAddress = emailAddress, firstName = firstName, lastName = lastName, otherNames = otherNames)
 
 context(ids: UniqueIdGenerator, time: TimeGenerator)

@@ -16,17 +16,17 @@ import sollecitom.libs.swissknife.logger.core.loggable.Loggable
 import sollecitom.libs.swissknife.messaging.domain.message.ReceivedMessage
 
 /** Launches a coroutine that processes each message with a forked invocation context and structured logging. Uses the coroutine scope from the context receiver. */
-context(scope: CoroutineScope, _: UniqueIdGenerator, _: TimeGenerator, _: Loggable)
+context(scope: CoroutineScope, ids: UniqueIdGenerator, time: TimeGenerator, loggable: Loggable)
 fun <EVENT : Event> Flow<ReceivedMessage<EVENT>>.processWithForkedContext(start: CoroutineStart = LAZY, action: suspend context(InvocationContext<*>) (message: ReceivedMessage<EVENT>) -> Unit): Job = processWithForkedContext(scope, start, action)
 
 /** Launches a coroutine in the given [scope] that processes each message with a forked invocation context and structured logging. */
-context(_: UniqueIdGenerator, _: TimeGenerator, _: Loggable)
+context(ids: UniqueIdGenerator, time: TimeGenerator, loggable: Loggable)
 fun <EVENT : Event> Flow<ReceivedMessage<EVENT>>.processWithForkedContext(scope: CoroutineScope, start: CoroutineStart = LAZY, action: suspend context(InvocationContext<*>) (message: ReceivedMessage<EVENT>) -> Unit): Job = scope.launch(start = start) {
     collect { message -> message.processWithForkedContext(action) }
 }
 
 /** Processes this message with a forked invocation context and structured logging. */
-context(_: UniqueIdGenerator, _: TimeGenerator, _: Loggable)
+context(ids: UniqueIdGenerator, time: TimeGenerator, loggable: Loggable)
 suspend fun <EVENT : Event> ReceivedMessage<EVENT>.processWithForkedContext(action: suspend context(InvocationContext<*>) (message: ReceivedMessage<EVENT>) -> Unit) {
     val invocationContext = value.forkAndLogInvocationContext()
     withLoggingContext(invocationContext) {

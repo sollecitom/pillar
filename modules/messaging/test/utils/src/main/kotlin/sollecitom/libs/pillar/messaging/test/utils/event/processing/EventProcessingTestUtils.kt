@@ -13,7 +13,7 @@ import sollecitom.libs.swissknife.ddd.domain.EventProcessor
 import sollecitom.libs.swissknife.messaging.test.utils.message.ReceivedMessageSpy
 import sollecitom.libs.swissknife.messaging.test.utils.message.waitUntilAllAcked
 
-context(_: CoreDataGenerator)
+context(generator: CoreDataGenerator)
 suspend fun <EVENT : Event> List<ReceivedMessageSpy<out EVENT>>.processAndWaitUntilAllAcked(handler: EventHandler<EVENT>) = coroutineScope {
 
     val halted = CompletableDeferred<Throwable>()

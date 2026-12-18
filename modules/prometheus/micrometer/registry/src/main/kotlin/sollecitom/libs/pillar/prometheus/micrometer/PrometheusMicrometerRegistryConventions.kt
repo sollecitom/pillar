@@ -13,7 +13,7 @@ import io.micrometer.prometheusmetrics.PrometheusMeterRegistry
 import io.micrometer.prometheusmetrics.PrometheusRenameFilter
 import java.io.File
 
-context(_: MonitoringConventions)
+context(monitoringConventions: MonitoringConventions)
 fun prometheusMeterRegistry(meterBinders: List<MeterBinder> = standardMicrometerMeterBinders()): PrometheusMeterRegistry {
 
     val registry = object : PrometheusMeterRegistry(PrometheusConfig.DEFAULT) {
@@ -30,7 +30,7 @@ fun prometheusMeterRegistry(meterBinders: List<MeterBinder> = standardMicrometer
     return registry
 }
 
-context(_: MonitoringConventions)
+context(monitoringConventions: MonitoringConventions)
 fun standardMicrometerMeterBinders(): List<MeterBinder> = listOf(
     JvmInfoMetrics(),
     JvmMemoryMetrics(),

@@ -326,7 +326,7 @@ class MessagingEventProcessorTests : CoreDataGenerator by CoreDataGenerator.Comp
         var invocations = 0
             private set
 
-        context(_: InvocationContext<*>)
+        context(invocationContext: InvocationContext<*>)
         override suspend fun invoke(event: ReceivedMessage<EVENT>): EventProcessingResult {
             invocations++
             return delegate(event)

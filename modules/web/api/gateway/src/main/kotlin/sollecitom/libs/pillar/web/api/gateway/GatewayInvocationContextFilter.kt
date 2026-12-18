@@ -56,8 +56,8 @@ import kotlin.time.Duration.Companion.minutes
  * Creates a filter that builds an [InvocationContext] directly from the HTTP request, parsing JWT bearer tokens,
  * trace headers, toggles, and locale. The expected audience defaults to the request authority. Verified JWTs are cached to avoid repeated verification.
  */
-context(api: HttpApiDefinition, random: RandomGenerator, time: TimeGenerator, ids: UniqueIdGenerator)
-fun InvocationContextFilters.parseInvocationContextFromRequest(jwtProcessorConfiguration: JwtProcessor.Configuration = newJwtProcessorConfiguration(), cacheExpiry: Duration = GatewayInvocationContextFilter.defaultCacheExpiry, cacheMaximumSize: Long = GatewayInvocationContextFilter.defaultCacheMaximumSize, issuerForDomain: (String) -> JwtParty): Filter = parseInvocationContextFromRequest(headerNames = api.headerNames, cacheExpiry = cacheExpiry, cacheMaximumSize = cacheMaximumSize, issuerForDomain = issuerForDomain, jwtProcessorConfiguration = jwtProcessorConfiguration, randomGenerator = random, timeGenerator = time, uniqueIdGenerator = ids)
+context(definition: HttpApiDefinition, randomGenerator: RandomGenerator, time: TimeGenerator, ids: UniqueIdGenerator)
+fun InvocationContextFilters.parseInvocationContextFromRequest(jwtProcessorConfiguration: JwtProcessor.Configuration = newJwtProcessorConfiguration(), cacheExpiry: Duration = GatewayInvocationContextFilter.defaultCacheExpiry, cacheMaximumSize: Long = GatewayInvocationContextFilter.defaultCacheMaximumSize, issuerForDomain: (String) -> JwtParty): Filter = parseInvocationContextFromRequest(headerNames = definition.headerNames, cacheExpiry = cacheExpiry, cacheMaximumSize = cacheMaximumSize, issuerForDomain = issuerForDomain, jwtProcessorConfiguration = jwtProcessorConfiguration, randomGenerator = randomGenerator, timeGenerator = time, uniqueIdGenerator = ids)
 
 /**
  * Creates a filter that builds an [InvocationContext] directly from the HTTP request with explicit dependencies.

@@ -23,12 +23,12 @@ import org.http4k.lens.LensFailure
 object GatewayHttpFilter : Loggable() {
 
     /** Builds the request filter chain for the gateway: error catching, metrics, JWT parsing, context forwarding, and logging. */
-    context(_: HttpApiDefinition, time: CoreDataGenerator)
+    context(definition: HttpApiDefinition, generator: CoreDataGenerator)
     fun forRequests(meterRegistry: MeterRegistry, jwtProcessorConfiguration: JwtProcessor.Configuration, issuerForDomain: (String) -> JwtParty): Filter =
         forRequests(meterRegistry, jwtProcessorConfiguration, issuerForDomain, audienceForDomain = { it })
 
     /** Resolve issuer and audience from trusted configuration. Reject unknown authorities in the resolver. */
-    context(api: HttpApiDefinition, time: CoreDataGenerator)
+    context(definition: HttpApiDefinition, generator: CoreDataGenerator)
     fun forRequests(
         meterRegistry: MeterRegistry,
         jwtProcessorConfiguration: JwtProcessor.Configuration,
@@ -42,11 +42,11 @@ object GatewayHttpFilter : Loggable() {
                 Response(BAD_REQUEST.description(errorDescription))
             }
         )
-        .then(ServerFilters.MicrometerMetrics.RequestTimer(meterRegistry = meterRegistry, clock = time.javaClock))
+        .then(ServerFilters.MicrometerMetrics.RequestTimer(meterRegistry = meterRegistry, clock = generator.javaClock))
         .then(DebuggingFilters.PrintRequestAndResponse().inIntelliJOnly())
         .then(GatewayInvocationContextFilter(
-            api.headerNames, GatewayInvocationContextFilter.defaultCacheExpiry, GatewayInvocationContextFilter.defaultCacheMaximumSize,
-            jwtProcessorConfiguration, issuerForDomain, time, time, time, audienceForDomain
+            definition.headerNames, GatewayInvocationContextFilter.defaultCacheExpiry, GatewayInvocationContextFilter.defaultCacheMaximumSize,
+            jwtProcessorConfiguration, issuerForDomain, generator, generator, generator, audienceForDomain
         ))
         .then(InvocationContextFilters.parseInvocationContextFromGatewayHeader())
         .then(InvocationContextFilters.addInvocationContextToLoggingStack())

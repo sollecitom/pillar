@@ -7,8 +7,8 @@ import org.testcontainers.containers.GenericContainer
 import org.testcontainers.containers.wait.strategy.LogMessageWaitStrategy
 import org.testcontainers.containers.wait.strategy.Wait
 
-context(_: ContainerBasedTestConventions, _: LoggingConventions)
+context(containerBasedTestConventions: ContainerBasedTestConventions, loggingConventions: LoggingConventions)
 fun <CONTAINER : GenericContainer<CONTAINER>> CONTAINER.waitingForServiceStarted(): CONTAINER = waitingFor(waitForServiceStartedLogMessage())
 
-context(_: ContainerBasedTestConventions, _: LoggingConventions)
+context(containerBasedTestConventions: ContainerBasedTestConventions, loggingConventions: LoggingConventions)
 private fun waitForServiceStartedLogMessage(): LogMessageWaitStrategy = Wait.forLogMessage(".*$serviceStartedLogMessage.*", 1)

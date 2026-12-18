@@ -19,7 +19,7 @@ import sollecitom.libs.swissknife.messaging.test.utils.message.ulid
 import sollecitom.libs.swissknife.messaging.test.utils.topic.create
 import kotlin.time.Instant
 
-context(_: CoreDataGenerator)
+context(generator: CoreDataGenerator)
 fun <EVENT : Event> EVENT.asReceivedEventSpy(propertyNames: MessagePropertyNames = AcmeMessagePropertyNames, acknowledge: suspend (ReceivedMessage<EVENT>) -> Unit = {}) = ReceivedMessage.inMemorySpy(this, properties = mapOf(propertyNames.forEvents.type to type.stringValue), acknowledge = acknowledge)
 
 class UndecodableMessageSpy<EVENT : Event>(override val id: Message.Id, override val properties: Map<String, String>, override val producerName: Name, override val publishedAt: Instant) : ReceivedMessage<EVENT> {
@@ -38,10 +38,10 @@ class UndecodableMessageSpy<EVENT : Event>(override val id: Message.Id, override
     companion object
 }
 
-context(_: CoreDataGenerator)
+context(generator: CoreDataGenerator)
 fun <EVENT : Event> UndecodableMessageSpy.Companion.withType(type: Happening.Type, propertyNames: MessagePropertyNames = AcmeMessagePropertyNames) = undecodableMessageSpy<EVENT>(properties = mapOf(propertyNames.forEvents.type to type.stringValue))
 
-context(_: CoreDataGenerator)
+context(generator: CoreDataGenerator)
 fun <EVENT : Event> UndecodableMessageSpy.Companion.withoutType() = undecodableMessageSpy<EVENT>(properties = emptyMap())
 
 context(generator: CoreDataGenerator)

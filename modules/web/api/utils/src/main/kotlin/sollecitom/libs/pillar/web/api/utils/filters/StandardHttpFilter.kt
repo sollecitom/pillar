@@ -26,7 +26,7 @@ import sollecitom.libs.pillar.web.api.utils.filters.correlation.parseInvocationC
 object StandardHttpFilter : Loggable() {
 
     /** Builds the request filter chain: error catching, lens validation, Micrometer metrics, GunZip, invocation context parsing, and logging context. */
-    context(_: HttpApiDefinition, time: CoreDataGenerator)
+    context(definition: HttpApiDefinition, generator: CoreDataGenerator)
     fun forRequests(meterRegistry: MeterRegistry): Filter = ServerFilters.catchAndLogErrors
         .then(
             ServerFilters.CatchLensFailure { request: Request, lensFailure: LensFailure ->
@@ -35,7 +35,7 @@ object StandardHttpFilter : Loggable() {
                 Response.Companion(Status.Companion.BAD_REQUEST.description(errorDescription))
             }
         )
-        .then(ServerFilters.MicrometerMetrics.RequestTimer(meterRegistry = meterRegistry, clock = time.javaClock))
+        .then(ServerFilters.MicrometerMetrics.RequestTimer(meterRegistry = meterRegistry, clock = generator.javaClock))
         .then(RequestFilters.GunZip())
         .then(DebuggingFilters.PrintRequestAndResponse().inIntelliJOnly())
         .then(InvocationContextFilters.parseInvocationContextFromGatewayHeader())

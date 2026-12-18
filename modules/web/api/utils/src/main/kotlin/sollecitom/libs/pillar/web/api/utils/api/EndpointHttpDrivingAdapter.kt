@@ -38,9 +38,9 @@ class EndpointHttpDrivingAdapter internal constructor(private val endpoints: Set
 }
 
 /** Creates an [EndpointHttpDrivingAdapter] from environment configuration with context receivers for data generation and API definition. */
-context(generator: CoreDataGenerator, api: HttpApiDefinition)
-fun EndpointHttpDrivingAdapter.Companion.create(endpoints: Set<Endpoint>, environment: Environment, meterRegistry: MeterRegistry) = EndpointHttpDrivingAdapter(endpoints, environment, meterRegistry, generator, api)
+context(generator: CoreDataGenerator, definition: HttpApiDefinition)
+fun EndpointHttpDrivingAdapter.Companion.create(endpoints: Set<Endpoint>, environment: Environment, meterRegistry: MeterRegistry) = EndpointHttpDrivingAdapter(endpoints, environment, meterRegistry, generator, definition)
 
 /** Creates an [EndpointHttpDrivingAdapter] from explicit configuration with context receivers for data generation and API definition. */
-context(generator: CoreDataGenerator, api: HttpApiDefinition)
-fun EndpointHttpDrivingAdapter.Companion.create(endpoints: Set<Endpoint>, configuration: HttpDrivingAdapter.Configuration, meterRegistry: MeterRegistry) = EndpointHttpDrivingAdapter(endpoints, configuration, meterRegistry, generator, api)
+context(generator: CoreDataGenerator, definition: HttpApiDefinition)
+fun EndpointHttpDrivingAdapter.Companion.create(endpoints: Set<Endpoint>, configuration: HttpDrivingAdapter.Configuration, meterRegistry: MeterRegistry) = EndpointHttpDrivingAdapter(endpoints, configuration, meterRegistry, generator, definition)

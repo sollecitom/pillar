@@ -19,5 +19,5 @@ object Acme : LocaleConventions {
 }
 
 /** Resolves the locale from the current invocation context, falling back to the company default. */
-context(context: InvocationContext<*>)
-val locale: Locale get() = context.localeOrNull ?: Acme.defaultLocale
+context(invocationContext: InvocationContext<*>)
+val locale: Locale get() = invocationContext.localeOrNull ?: Acme.defaultLocale

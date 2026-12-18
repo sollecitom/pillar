@@ -38,8 +38,9 @@ class InvocationContextLoggingFilterTests : CoreDataGenerator by CoreDataGenerat
             Response(OK)
         }))
 
-        Request(GET, "/things").with(InvocationContextKeys.key.mandatory of context, InvocationContextKeys.key.optional of context).let(handler)
+        val response = Request(GET, "/things").with(InvocationContextKeys.key.mandatory of context, InvocationContextKeys.key.optional of context).let(handler)
 
+        assertThat(response.status).isEqualTo(OK)
         assertThat(loggingContextInHandler).isEqualTo(context.toLoggingContext())
     }
 
@@ -49,8 +50,9 @@ class InvocationContextLoggingFilterTests : CoreDataGenerator by CoreDataGenerat
         val context = InvocationContext.authenticated()
         val handler = InvocationContextFilters.addInvocationContextToLoggingStack().then { Response(OK) }
 
-        Request(GET, "/things").with(InvocationContextKeys.key.mandatory of context, InvocationContextKeys.key.optional of context).let(handler)
+        val response = Request(GET, "/things").with(InvocationContextKeys.key.mandatory of context, InvocationContextKeys.key.optional of context).let(handler)
 
+        assertThat(response.status).isEqualTo(OK)
         assertThat(MDC.getCopyOfContextMap().orEmpty()).isEmpty()
     }
 }
