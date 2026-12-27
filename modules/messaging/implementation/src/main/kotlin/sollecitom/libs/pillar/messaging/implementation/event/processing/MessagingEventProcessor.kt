@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import sollecitom.libs.pillar.messaging.conventions.AcmeMessagePropertyNames
 import sollecitom.libs.pillar.messaging.implementation.message.processWithForkedContext
+import sollecitom.libs.swissknife.configuration.domain.Environment
 import sollecitom.libs.swissknife.core.utils.Generators
 import sollecitom.libs.swissknife.ddd.domain.Event
 import sollecitom.libs.swissknife.ddd.domain.EventProcessor
@@ -21,11 +22,10 @@ import sollecitom.libs.swissknife.messaging.domain.event.utils.eventType
 import sollecitom.libs.swissknife.messaging.domain.message.ReceivedMessage
 import sollecitom.libs.swissknife.messaging.domain.message.connector.MessageConnector
 import sollecitom.libs.swissknife.messaging.domain.message.properties.MessagePropertyNames
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 
 private class MessagingEventProcessor<in EVENT : Event>(
     private val handler: EventHandler<EVENT>,
+    private val retryDelays: RetryDelays,
     private val propertyNames: MessagePropertyNames,
     messages: Flow<ReceivedMessage<EVENT>>,
     scope: CoroutineScope,
@@ -72,7 +72,7 @@ private class MessagingEventProcessor<in EVENT : Event>(
 
     private suspend fun ReceivedMessage<EVENT>.retryingInPlace(action: suspend () -> Unit) {
 
-        var retryDelay = minimumRetryDelay
+        var retryDelay = retryDelays.initial
         while (true) {
             try {
                 return action()
@@ -80,7 +80,7 @@ private class MessagingEventProcessor<in EVENT : Event>(
                 currentCoroutineContext().ensureActive()
                 logger.error(error = error) { "Failed to process message with ID ${id.stringRepresentation}, key $key, and event type $rawEventType. Retrying it in $retryDelay" }
                 delay(retryDelay)
-                retryDelay = (retryDelay * 2).coerceAtMost(maximumRetryDelay)
+                retryDelay = retryDelays.after(retryDelay)
             }
         }
     }
@@ -91,49 +91,51 @@ private class MessagingEventProcessor<in EVENT : Event>(
 
     override suspend fun stop() = processing.cancelAndJoin()
 
-    companion object : Loggable() {
-        private val minimumRetryDelay = 1.seconds
-        private val maximumRetryDelay = 1.minutes
-    }
+    companion object : Loggable()
 }
 
 /**
  * Creates an [EventProcessor] that consumes events from a [MessageConnector], processing each with a forked invocation context.
+ * A message that fails is retried in place, waiting the [eventProcessingRetryInitialDelay] [environment] sets and doubling each wait up to its [eventProcessingRetryMaximumDelay]; values out of range are refused here.
  * [onFatalFailure] runs when the processor can't go on; a service typically halts the process there, waiting as long as its configuration allows for an orderly exit.
  */
 context(generator: Generators)
 fun <EVENT : Event> EventProcessor.Companion.withMessageConnector(
     connector: MessageConnector<EVENT>,
     handler: EventHandler<EVENT>,
+    environment: Environment,
     onFatalFailure: (Throwable) -> Unit,
     propertyNames: MessagePropertyNames = AcmeMessagePropertyNames
-): EventProcessor = withMessageConnector(CoroutineScope(SupervisorJob()), connector, handler, onFatalFailure, propertyNames)
+): EventProcessor = withMessageConnector(CoroutineScope(SupervisorJob()), connector, handler, environment, onFatalFailure, propertyNames)
 
-/** Creates an [EventProcessor] that consumes events from a [MessageConnector] within the given [scope]. [onFatalFailure] runs when the processor can't go on. */
+/** Creates an [EventProcessor] that consumes events from a [MessageConnector] within the given [scope], retrying as [environment] sets. [onFatalFailure] runs when the processor can't go on. */
 context(generator: Generators)
 fun <EVENT : Event> EventProcessor.Companion.withMessageConnector(
     scope: CoroutineScope,
     connector: MessageConnector<EVENT>,
     handler: EventHandler<EVENT>,
+    environment: Environment,
     onFatalFailure: (Throwable) -> Unit,
     propertyNames: MessagePropertyNames = AcmeMessagePropertyNames
-): EventProcessor = withMessages(connector.messages, handler, onFatalFailure, propertyNames, scope)
+): EventProcessor = withMessages(connector.messages, handler, environment, onFatalFailure, propertyNames, scope)
 
-/** Creates an [EventProcessor] from a raw message [Flow], useful when not using a [MessageConnector]. [onFatalFailure] runs when the processor can't go on. */
+/** Creates an [EventProcessor] from a raw message [Flow], useful when not using a [MessageConnector], retrying as [environment] sets. [onFatalFailure] runs when the processor can't go on. */
 context(generator: Generators)
 fun <EVENT : Event> EventProcessor.Companion.withMessages(
     messages: Flow<ReceivedMessage<EVENT>>,
     handler: EventHandler<EVENT>,
+    environment: Environment,
     onFatalFailure: (Throwable) -> Unit,
     propertyNames: MessagePropertyNames = AcmeMessagePropertyNames,
     scope: CoroutineScope = CoroutineScope(SupervisorJob())
-): EventProcessor = MessagingEventProcessor(handler = handler, propertyNames = propertyNames, messages = messages, scope = scope, onFatalFailure = onFatalFailure, generators = generator)
+): EventProcessor = MessagingEventProcessor(handler = handler, retryDelays = RetryDelays.from(environment), propertyNames = propertyNames, messages = messages, scope = scope, onFatalFailure = onFatalFailure, generators = generator)
 
-/** Creates an [EventProcessor] from a raw message [Flow], using the [CoroutineScope] from the context receiver. [onFatalFailure] runs when the processor can't go on. */
+/** Creates an [EventProcessor] from a raw message [Flow], using the [CoroutineScope] from the context receiver, retrying as [environment] sets. [onFatalFailure] runs when the processor can't go on. */
 context(generator: Generators, scope: CoroutineScope)
 fun <EVENT : Event> EventProcessor.Companion.withMessages(
     messages: Flow<ReceivedMessage<EVENT>>,
     handler: EventHandler<EVENT>,
+    environment: Environment,
     onFatalFailure: (Throwable) -> Unit,
     propertyNames: MessagePropertyNames = AcmeMessagePropertyNames
-): EventProcessor = withMessages(messages, handler, onFatalFailure, propertyNames, scope)
+): EventProcessor = withMessages(messages, handler, environment, onFatalFailure, propertyNames, scope)

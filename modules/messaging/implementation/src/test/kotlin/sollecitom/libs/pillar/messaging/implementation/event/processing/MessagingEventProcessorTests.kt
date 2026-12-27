@@ -30,6 +30,10 @@ import sollecitom.libs.pillar.messaging.test.utils.message.wasAcknowledgedSucces
 import sollecitom.libs.pillar.messaging.test.utils.message.wasNotAcknowledgedSuccessfully
 import sollecitom.libs.pillar.messaging.test.utils.message.withType
 import sollecitom.libs.pillar.messaging.test.utils.message.withoutType
+import sollecitom.libs.swissknife.configuration.domain.ConfigurationProblem.OutOfRange
+import sollecitom.libs.swissknife.configuration.domain.ConfigurationRefused
+import sollecitom.libs.swissknife.configuration.domain.Environment
+import sollecitom.libs.swissknife.configuration.domain.EnvironmentKey
 import sollecitom.libs.swissknife.core.domain.identity.Id
 import sollecitom.libs.swissknife.core.domain.identity.factory.invoke
 import sollecitom.libs.swissknife.core.domain.text.Name
@@ -48,6 +52,7 @@ import sollecitom.libs.swissknife.messaging.domain.message.ReceivedMessage
 import sollecitom.libs.swissknife.messaging.test.utils.message.*
 import sollecitom.libs.swissknife.test.utils.assertions.failedThrowing
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -106,7 +111,7 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
             attempts += message.value
             if (message.value == failing && attempts.size <= 2) error("A temporary error occurred")
             EventProcessingResult.Success
-        }, scope = backgroundScope, onFatalFailure = failingTheTest)
+        }, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = failingTheTest)
 
         processor.start()
         messages.waitUntilAllAcked()
@@ -124,12 +129,55 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
         val processor = EventProcessor.withMessages(flowOf(message), handlingBothTypes {
             if (++attempts <= 8) error("A temporary error occurred")
             EventProcessingResult.Success
-        }, scope = backgroundScope, onFatalFailure = failingTheTest)
+        }, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = failingTheTest)
 
         processor.start()
         message.awaitSuccessfulAck()
 
         assertThat(testScheduler.currentTime).isEqualTo((1 + 2 + 4 + 8 + 16 + 32 + 60 + 60).seconds.inWholeMilliseconds)
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `the delay between retries starts from the configured initial delay and doubles up to the configured maximum`() = runTest {
+
+        val environment = Environment.from(mapOf(EnvironmentKey.eventProcessingRetryInitialDelay to "100ms", EnvironmentKey.eventProcessingRetryMaximumDelay to "300ms"))
+        val message = testEvent1().asReceivedEventSpy()
+        var attempts = 0
+        val processor = EventProcessor.withMessages(flowOf(message), handlingBothTypes {
+            if (++attempts <= 5) error("A temporary error occurred")
+            EventProcessingResult.Success
+        }, scope = backgroundScope, environment = environment, onFatalFailure = failingTheTest)
+
+        processor.start()
+        message.awaitSuccessfulAck()
+
+        assertThat(testScheduler.currentTime).isEqualTo((100 + 200 + 300 + 300 + 300).milliseconds.inWholeMilliseconds)
+    }
+
+    @Test
+    fun `attempting to create a processor with retry delays out of range`() {
+
+        val environment = Environment.from(mapOf(EnvironmentKey.eventProcessingRetryInitialDelay to "0s", EnvironmentKey.eventProcessingRetryMaximumDelay to "Infinity"))
+
+        val result = runCatching { EventProcessor.withMessages(flowOf(), handlingBothTypes { EventProcessingResult.Success }, environment = environment, onFatalFailure = failingTheTest) }
+
+        assertThat(result).failedThrowing<ConfigurationRefused>().prop(ConfigurationRefused::problems).containsExactly(
+            OutOfRange(setting = EnvironmentKey.eventProcessingRetryInitialDelay.name, value = "0s", accepts = ACCEPTED_DELAYS),
+            OutOfRange(setting = EnvironmentKey.eventProcessingRetryMaximumDelay.name, value = "Infinity", accepts = ACCEPTED_DELAYS)
+        )
+    }
+
+    @Test
+    fun `attempting to create a processor whose maximum retry delay is below its initial one`() {
+
+        val environment = Environment.from(mapOf(EnvironmentKey.eventProcessingRetryInitialDelay to "2s", EnvironmentKey.eventProcessingRetryMaximumDelay to "1s"))
+
+        val result = runCatching { EventProcessor.withMessages(flowOf(), handlingBothTypes { EventProcessingResult.Success }, environment = environment, onFatalFailure = failingTheTest) }
+
+        assertThat(result).failedThrowing<ConfigurationRefused>().prop(ConfigurationRefused::problems).containsExactly(
+            OutOfRange(setting = EnvironmentKey.eventProcessingRetryMaximumDelay.name, value = "1s", accepts = "at least '${EnvironmentKey.eventProcessingRetryInitialDelay.name}', 2s")
+        )
     }
 
     @Test
@@ -140,7 +188,7 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
         val processor = EventProcessor.withMessages(flowOf(message), handlingBothTypes {
             attempts++
             error("A bug")
-        }, scope = backgroundScope, onFatalFailure = failingTheTest)
+        }, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = failingTheTest)
         processor.start()
         delay(10.seconds)
         val attemptsBeforeStopping = attempts
@@ -161,7 +209,7 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
         val processor = EventProcessor.withMessages(flowOf(undecodable, handled), handling(TestEvent1.TYPE) { message ->
             processed += message.value
             EventProcessingResult.Success
-        }, scope = backgroundScope, onFatalFailure = failingTheTest)
+        }, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = failingTheTest)
 
         processor.start()
         handled.awaitSuccessfulAck()
@@ -180,7 +228,7 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
         val processor = EventProcessor.withMessages(flowOf(undecodable, following), handling(TestEvent1.TYPE) { message ->
             processed += message.value
             EventProcessingResult.Success
-        }, scope = backgroundScope, onFatalFailure = halted::complete)
+        }, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = halted::complete)
 
         processor.start()
         val failure = halted.await()
@@ -209,7 +257,7 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
 
         val untyped = UndecodableMessageSpy.withoutType<Event>()
         val halted = CompletableDeferred<Throwable>()
-        val processor = EventProcessor.withMessages(flowOf(untyped), handling(TestEvent1.TYPE) { EventProcessingResult.Success }, scope = backgroundScope, onFatalFailure = halted::complete)
+        val processor = EventProcessor.withMessages(flowOf(untyped), handling(TestEvent1.TYPE) { EventProcessingResult.Success }, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = halted::complete)
 
         processor.start()
         val failure = halted.await()
@@ -226,7 +274,7 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
 
         val malformed = ReceivedMessage.inMemorySpy<Event>(testEvent1(), properties = mapOf(AcmeMessagePropertyNames.forEvents.type to "not an event type"))
         val halted = CompletableDeferred<Throwable>()
-        val processor = EventProcessor.withMessages(flowOf(malformed), handling(TestEvent1.TYPE) { EventProcessingResult.Success }, scope = backgroundScope, onFatalFailure = halted::complete)
+        val processor = EventProcessor.withMessages(flowOf(malformed), handling(TestEvent1.TYPE) { EventProcessingResult.Success }, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = halted::complete)
 
         processor.start()
         val failure = halted.await()
@@ -240,7 +288,7 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
 
         val sourceFailure = IllegalStateException("The connection to the broker was lost")
         val halted = CompletableDeferred<Throwable>()
-        val processor = EventProcessor.withMessages(flow<ReceivedMessage<Event>> { throw sourceFailure }, handling(TestEvent1.TYPE) { EventProcessingResult.Success }, scope = backgroundScope, onFatalFailure = halted::complete)
+        val processor = EventProcessor.withMessages(flow<ReceivedMessage<Event>> { throw sourceFailure }, handling(TestEvent1.TYPE) { EventProcessingResult.Success }, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = halted::complete)
 
         processor.start()
         val failure = halted.await()
@@ -256,7 +304,7 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
         val processor = EventProcessor.withMessages(flowOf(message), handling(TestEvent1.TYPE) {
             if (++attempts == 1) throw CancellationException("A timeout inside the handler")
             EventProcessingResult.Success
-        }, scope = backgroundScope, onFatalFailure = failingTheTest)
+        }, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = failingTheTest)
 
         processor.start()
         message.awaitSuccessfulAck()
@@ -273,7 +321,7 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
         val processor = EventProcessor.withMessages(flowOf(message), handling(TestEvent1.TYPE) {
             processingAttempts++
             EventProcessingResult.Success
-        }, scope = backgroundScope, onFatalFailure = failingTheTest)
+        }, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = failingTheTest)
 
         processor.start()
         message.awaitSuccessfulAck()
@@ -287,7 +335,7 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
 
         var acknowledgementAttempts = 0
         val message = testEvent2().asReceivedEventSpy { if (++acknowledgementAttempts == 1) error("The broker rejected the acknowledgement") }
-        val processor = EventProcessor.withMessages(flowOf(message), handling(TestEvent1.TYPE) { EventProcessingResult.Success }, scope = backgroundScope, onFatalFailure = failingTheTest)
+        val processor = EventProcessor.withMessages(flowOf(message), handling(TestEvent1.TYPE) { EventProcessingResult.Success }, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = failingTheTest)
 
         processor.start()
         message.awaitSuccessfulAck()
@@ -302,7 +350,7 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
         val handler = CountingEventHandler(EventHandler.byType<Event>(mapOf(TestEvent1.TYPE to ProcessEvent { EventProcessingResult.Success })))
         val following = testEvent1().asReceivedEventSpy()
         val halted = CompletableDeferred<Throwable>()
-        val processor = EventProcessor.withMessages(flowOf(newerVersion, following), handler, scope = backgroundScope, onFatalFailure = halted::complete)
+        val processor = EventProcessor.withMessages(flowOf(newerVersion, following), handler, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = halted::complete)
 
         processor.start()
         assertThat(halted.await()).isInstanceOf<UndecodableMessageException>()
@@ -314,9 +362,13 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
     @Test
     fun `a processor must handle at least one event type`() {
 
-        val result = runCatching { EventProcessor.withMessages(flowOf(), handling { EventProcessingResult.Success }, onFatalFailure = failingTheTest) }
+        val result = runCatching { EventProcessor.withMessages(flowOf(), handling { EventProcessingResult.Success }, environment = Environment.EMPTY, onFatalFailure = failingTheTest) }
 
         assertThat(result).failedThrowing<IllegalArgumentException>()
+    }
+
+    private companion object {
+        const val ACCEPTED_DELAYS = "at least 1ms and at most 24d 20h 31m 23.647s"
     }
 
     private val failingTheTest: (Throwable) -> Unit = { error -> throw AssertionError("The processor halted unexpectedly", error) }

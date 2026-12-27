@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.selects.select
 import sollecitom.libs.pillar.messaging.domain.event.processing.EventHandler
 import sollecitom.libs.pillar.messaging.implementation.event.processing.withMessages
+import sollecitom.libs.swissknife.configuration.domain.Environment
 import sollecitom.libs.swissknife.core.utils.Generators
 import sollecitom.libs.swissknife.ddd.domain.Event
 import sollecitom.libs.swissknife.ddd.domain.EventProcessor
@@ -17,7 +18,7 @@ context(generator: Generators)
 suspend fun <EVENT : Event> List<ReceivedMessageSpy<out EVENT>>.processAndWaitUntilAllAcked(handler: EventHandler<EVENT>) = coroutineScope {
 
     val halted = CompletableDeferred<Throwable>()
-    val processor = EventProcessor.withMessages(asFlow(), handler, onFatalFailure = halted::complete)
+    val processor = EventProcessor.withMessages(asFlow(), handler, environment = Environment.EMPTY, onFatalFailure = halted::complete)
     processor.start()
     val allAcked = async { waitUntilAllAcked() }
     try {
