@@ -4,13 +4,13 @@ import sollecitom.libs.pillar.json.serialization.test.utils.AcmeJsonSerdeTestSpe
 import sollecitom.libs.swissknife.core.domain.identity.Id
 import sollecitom.libs.swissknife.core.domain.identity.StringId
 import sollecitom.libs.swissknife.core.test.utils.testProvider
-import sollecitom.libs.swissknife.core.utils.CoreDataGenerator
+import sollecitom.libs.swissknife.core.utils.Generators
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS
 import sollecitom.libs.swissknife.core.domain.identity.factory.invoke
 
 @TestInstance(PER_CLASS)
-class IdJsonSerializationTests : AcmeJsonSerdeTestSpecification<Id>, CoreDataGenerator by CoreDataGenerator.testProvider {
+class IdJsonSerializationTests : AcmeJsonSerdeTestSpecification<Id>, Generators by Generators.testProvider {
 
     override val jsonSerde get() = Id.jsonSerde
 

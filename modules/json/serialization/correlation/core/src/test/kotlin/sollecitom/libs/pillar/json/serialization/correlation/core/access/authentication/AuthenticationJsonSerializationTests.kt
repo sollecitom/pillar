@@ -2,7 +2,7 @@ package sollecitom.libs.pillar.json.serialization.correlation.core.access.authen
 
 import sollecitom.libs.pillar.json.serialization.test.utils.AcmeJsonSerdeTestSpecification
 import sollecitom.libs.swissknife.core.test.utils.testProvider
-import sollecitom.libs.swissknife.core.utils.CoreDataGenerator
+import sollecitom.libs.swissknife.core.utils.Generators
 import sollecitom.libs.swissknife.correlation.core.domain.access.authentication.Authentication
 import sollecitom.libs.swissknife.correlation.core.test.utils.access.authentication.credentialsBased
 import sollecitom.libs.swissknife.correlation.core.test.utils.access.authentication.federated
@@ -11,7 +11,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS
 
 @TestInstance(PER_CLASS)
-class AuthenticationJsonSerializationTests : AcmeJsonSerdeTestSpecification<Authentication>, CoreDataGenerator by CoreDataGenerator.testProvider {
+class AuthenticationJsonSerializationTests : AcmeJsonSerdeTestSpecification<Authentication>, Generators by Generators.testProvider {
 
     override val jsonSerde get() = Authentication.jsonSerde
 

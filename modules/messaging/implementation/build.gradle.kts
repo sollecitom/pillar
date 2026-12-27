@@ -9,7 +9,6 @@ dependencies {
     api(libs.swissknife.messaging.domain)
     api(libs.swissknife.ddd.domain)
     api(libs.swissknife.logger.core)
-    implementation(libs.swissknife.core.domain)
     implementation(projects.messagingConventions)
     implementation(projects.correlationLoggingUtils)
     testImplementation(libs.swissknife.ddd.test.utils)

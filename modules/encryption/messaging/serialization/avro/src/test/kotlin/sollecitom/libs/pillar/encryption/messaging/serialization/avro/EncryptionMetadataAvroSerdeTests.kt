@@ -2,7 +2,7 @@ package sollecitom.libs.pillar.encryption.messaging.serialization.avro
 
 import sollecitom.libs.pillar.avro.serialization.test.utils.AcmeAvroSerdeTestSpecification
 import sollecitom.libs.swissknife.core.test.utils.testProvider
-import sollecitom.libs.swissknife.core.utils.CoreDataGenerator
+import sollecitom.libs.swissknife.core.utils.Generators
 import sollecitom.libs.swissknife.cryptography.domain.factory.CryptographicOperations
 import sollecitom.libs.swissknife.cryptography.domain.key.generator.CryptographicKeyGenerator
 import sollecitom.libs.swissknife.cryptography.domain.key.generator.newAesKey
@@ -14,7 +14,7 @@ import org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS
 
 /** Round-trips the mode-agnostic envelope, so the branch discriminator stays in step with the schema's union. */
 @TestInstance(PER_CLASS)
-private class EncryptionMetadataAvroSerdeTests : AcmeAvroSerdeTestSpecification<EncryptionMode.Metadata>, CoreDataGenerator by CoreDataGenerator.testProvider, CryptographicKeyGenerator {
+private class EncryptionMetadataAvroSerdeTests : AcmeAvroSerdeTestSpecification<EncryptionMode.Metadata>, Generators by Generators.testProvider, CryptographicKeyGenerator {
 
     override val cryptographicOperations: CryptographicOperations = CryptographicOperations.bouncyCastle(secureRandom)
     override val avroSerde = EncryptionMode.Metadata.avroSerde

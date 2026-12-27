@@ -1,7 +1,7 @@
 package sollecitom.libs.pillar.web.api.utils.filters.correlation
 
 import sollecitom.libs.pillar.web.api.utils.fromHeaderValue
-import sollecitom.libs.swissknife.core.utils.CoreDataGenerator
+import sollecitom.libs.swissknife.core.utils.Generators
 import sollecitom.libs.swissknife.correlation.core.domain.access.Access
 import sollecitom.libs.swissknife.correlation.core.domain.context.InvocationContext
 import sollecitom.libs.swissknife.correlation.core.domain.context.forked
@@ -11,14 +11,14 @@ import org.http4k.core.*
 import sollecitom.libs.swissknife.web.api.utils.filters.correlation.InvocationContextKeys
 
 /** Creates a filter that parses the invocation context from a gateway-forwarded header and forks it for the current invocation. */
-context(generator: CoreDataGenerator)
+context(generator: Generators)
 fun InvocationContextFilters.parseInvocationContextFromGatewayHeader(headerNames: HttpHeaderNames.Correlation): Filter = GatewayInfoContextParsingFilter(InvocationContextKeys.key, headerNames, generator)
 
 /** Creates a filter that parses the invocation context from a gateway-forwarded header, using the API definition's header names. */
-context(definition: HttpApiDefinition, generator: CoreDataGenerator)
+context(definition: HttpApiDefinition, generator: Generators)
 fun InvocationContextFilters.parseInvocationContextFromGatewayHeader(): Filter = parseInvocationContextFromGatewayHeader(definition.headerNames.correlation)
 
-internal class GatewayInfoContextParsingFilter(private val key: InvocationContextKeys.Key, private val headerNames: HttpHeaderNames.Correlation, coreDataGenerator: CoreDataGenerator) : Filter, CoreDataGenerator by coreDataGenerator {
+internal class GatewayInfoContextParsingFilter(private val key: InvocationContextKeys.Key, private val headerNames: HttpHeaderNames.Correlation, generators: Generators) : Filter, Generators by generators {
 
     override fun invoke(next: HttpHandler) = { request: Request ->
 

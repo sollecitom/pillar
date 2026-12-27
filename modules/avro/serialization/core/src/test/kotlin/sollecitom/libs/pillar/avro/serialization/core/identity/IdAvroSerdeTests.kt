@@ -10,11 +10,11 @@ import sollecitom.libs.pillar.avro.serialization.test.utils.serializeWithUnknown
 import sollecitom.libs.swissknife.core.domain.identity.Id
 import sollecitom.libs.swissknife.core.domain.identity.StringId
 import sollecitom.libs.swissknife.core.test.utils.testProvider
-import sollecitom.libs.swissknife.core.utils.CoreDataGenerator
+import sollecitom.libs.swissknife.core.utils.Generators
 import sollecitom.libs.swissknife.test.utils.assertions.failedThrowing
 
 @TestInstance(PER_CLASS)
-class IdAvroSerdeTests : AcmeAvroSerdeTestSpecification<Id>, CoreDataGenerator by CoreDataGenerator.testProvider {
+class IdAvroSerdeTests : AcmeAvroSerdeTestSpecification<Id>, Generators by Generators.testProvider {
 
     override val avroSerde = Id.avroSerde
 

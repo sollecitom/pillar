@@ -13,10 +13,10 @@ import sollecitom.libs.pillar.service.conventions.MonitoringConventions
 import sollecitom.libs.swissknife.web.api.utils.api.HttpApiDefinition
 
 /** Aggregates all company-wide convention interfaces. Implement this to adopt the full set of Acme conventions. */
-interface CompanyConventions : MonitoringConventions, LoggingConventions, ContainerBasedTestConventions, MessagingConventions, LocaleConventions, HttpApiConventions
+interface Conventions : MonitoringConventions, LoggingConventions, ContainerBasedTestConventions, MessagingConventions, LocaleConventions, HttpApiConventions
 
-object AcmeConventions : CompanyConventions, LocaleConventions by Acme,
+object AcmeConventions : Conventions, LocaleConventions by Acme,
     MessagingConventions by AcmeMessagePropertyNames, HttpApiConventions by HttpApiDefinition.companyWide
 
-object ExampleConventions : CompanyConventions, LocaleConventions by Example,
+object ExampleConventions : Conventions, LocaleConventions by Example,
     MessagingConventions by AcmeMessagePropertyNames, HttpApiConventions by HttpApiDefinition.companyWide

@@ -13,11 +13,11 @@ import sollecitom.libs.swissknife.core.domain.currency.CurrencyAmount
 import sollecitom.libs.swissknife.core.domain.currency.GenericCurrencyAmount
 import sollecitom.libs.swissknife.core.domain.currency.known.*
 import sollecitom.libs.swissknife.core.test.utils.testProvider
-import sollecitom.libs.swissknife.core.utils.CoreDataGenerator
+import sollecitom.libs.swissknife.core.utils.Generators
 import sollecitom.libs.swissknife.test.utils.assertions.failedThrowing
 
 @TestInstance(PER_CLASS)
-class CurrencyAmountAvroSerdeTests : AcmeAvroSerdeTestSpecification<CurrencyAmount>, CoreDataGenerator by CoreDataGenerator.testProvider {
+class CurrencyAmountAvroSerdeTests : AcmeAvroSerdeTestSpecification<CurrencyAmount>, Generators by Generators.testProvider {
 
     override val avroSerde = CurrencyAmount.avroSerde
 

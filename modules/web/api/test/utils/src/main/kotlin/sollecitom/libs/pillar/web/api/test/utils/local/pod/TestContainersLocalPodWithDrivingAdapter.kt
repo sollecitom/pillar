@@ -2,7 +2,6 @@ package sollecitom.libs.pillar.web.api.test.utils.local.pod
 
 import sollecitom.libs.swissknife.core.test.utils.local.pod.LocalPod
 import sollecitom.libs.swissknife.kotlin.extensions.collections.circularIterator
-import sollecitom.libs.swissknife.logger.core.loggable.Loggable
 import sollecitom.libs.swissknife.web.api.test.utils.local.pod.LocalPodWithWebDrivingAdapter
 import sollecitom.libs.swissknife.web.service.domain.WithWebInterface
 import kotlinx.coroutines.coroutineScope
@@ -35,10 +34,8 @@ internal class TestContainersLocalPodWithDrivingAdapter<out CONTAINER>(private v
 
     override suspend fun stop() = coroutineScope {
 
-        logger.info { "Stopping local pod with container IDs ${instances.map { it.containerId }}" }
         val stopping = instances.map { launch { it.stop() } }
         stopping.joinAll()
-        logger.info { "Stopped local pod with $size instances" }
     }
 
     override val webInterface get() = nextInstance().webInterface
@@ -54,7 +51,7 @@ internal class TestContainersLocalPodWithDrivingAdapter<out CONTAINER>(private v
         override fun forInstanceWithLabel(label: String): String = instances.single { label == labelByInstance[it] }.logs
     }
 
-    companion object : Loggable() {
+    companion object {
         private const val DEMARCATION = "\n***********\n"
         private const val SPACING = "\n\n"
     }

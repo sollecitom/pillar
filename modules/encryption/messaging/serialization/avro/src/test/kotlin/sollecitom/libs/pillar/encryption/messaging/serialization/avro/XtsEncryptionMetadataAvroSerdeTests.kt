@@ -2,7 +2,7 @@ package sollecitom.libs.pillar.encryption.messaging.serialization.avro
 
 import sollecitom.libs.pillar.avro.serialization.test.utils.AcmeAvroSerdeTestSpecification
 import sollecitom.libs.swissknife.core.test.utils.testProvider
-import sollecitom.libs.swissknife.core.utils.CoreDataGenerator
+import sollecitom.libs.swissknife.core.utils.Generators
 import sollecitom.libs.swissknife.cryptography.domain.factory.CryptographicOperations
 import sollecitom.libs.swissknife.cryptography.domain.key.generator.CryptographicKeyGenerator
 import sollecitom.libs.swissknife.cryptography.domain.key.generator.newAesKey
@@ -13,7 +13,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS
 
 @TestInstance(PER_CLASS)
-private class XtsEncryptionMetadataAvroSerdeTests : AcmeAvroSerdeTestSpecification<EncryptionMode.XTS.Metadata>, CoreDataGenerator by CoreDataGenerator.testProvider, CryptographicKeyGenerator {
+private class XtsEncryptionMetadataAvroSerdeTests : AcmeAvroSerdeTestSpecification<EncryptionMode.XTS.Metadata>, Generators by Generators.testProvider, CryptographicKeyGenerator {
 
     override val cryptographicOperations: CryptographicOperations = CryptographicOperations.bouncyCastle(secureRandom)
     override val avroSerde = EncryptionMode.XTS.Metadata.avroSerde

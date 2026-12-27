@@ -3,7 +3,7 @@ package sollecitom.libs.pillar.json.serialization.correlation.core.access.idp
 import sollecitom.libs.pillar.json.serialization.test.utils.AcmeJsonSerdeTestSpecification
 import sollecitom.libs.swissknife.core.domain.text.Name
 import sollecitom.libs.swissknife.core.test.utils.testProvider
-import sollecitom.libs.swissknife.core.utils.CoreDataGenerator
+import sollecitom.libs.swissknife.core.utils.Generators
 import sollecitom.libs.swissknife.correlation.core.domain.access.customer.Customer
 import sollecitom.libs.swissknife.correlation.core.domain.access.idp.IdentityProvider
 import sollecitom.libs.swissknife.correlation.core.domain.tenancy.Tenant
@@ -13,7 +13,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS
 
 @TestInstance(PER_CLASS)
-class IdentityProviderJsonSerializationTests : AcmeJsonSerdeTestSpecification<IdentityProvider>, CoreDataGenerator by CoreDataGenerator.testProvider {
+class IdentityProviderJsonSerializationTests : AcmeJsonSerdeTestSpecification<IdentityProvider>, Generators by Generators.testProvider {
 
     override val jsonSerde get() = IdentityProvider.jsonSerde
 

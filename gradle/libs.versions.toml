@@ -5,7 +5,7 @@ http4k = "6.61.0.0"
 guava = "33.8.0-jre"
 test-containers = "2.0.5"
 micrometer = "1.18.1"
-sollecitom-swissknife = "1.0.85"
+sollecitom-swissknife = "1.0.86"
 sollecitom-acme-schema-catalogue = "1.0.21"
 # plugins
 sollecitom-gradle-plugins = "1.0.60"
@@ -31,6 +31,7 @@ swissknife-messaging-test-utils = { module = "sollecitom.swissknife:messaging-te
 swissknife-ddd-domain = { module = "sollecitom.swissknife:ddd-domain", version.ref = "sollecitom-swissknife" }
 swissknife-openapi-checking-checker = { module = "sollecitom.swissknife:openapi-checking-checker", version.ref = "sollecitom-swissknife" }
 swissknife-openapi-checking-test-utils = { module = "sollecitom.swissknife:openapi-checking-test-utils", version.ref = "sollecitom-swissknife" }
+swissknife-openapi-provider = { module = "sollecitom.swissknife:openapi-provider", version.ref = "sollecitom-swissknife" }
 swissknife-cryptography-domain = { module = "sollecitom.swissknife:cryptography-domain", version.ref = "sollecitom-swissknife" }
 swissknife-cryptography-implementation-bouncy-castle = { module = "sollecitom.swissknife:cryptography-implementation-bouncy-castle", version.ref = "sollecitom-swissknife" }
 swissknife-protected-value-domain = { module = "sollecitom.swissknife:protected-value-domain", version.ref = "sollecitom-swissknife" }

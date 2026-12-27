@@ -2,7 +2,7 @@ package sollecitom.libs.pillar.web.api.gateway
 
 import sollecitom.libs.pillar.web.api.utils.filters.correlation.addInvocationContextToLoggingStack
 import sollecitom.libs.pillar.web.api.utils.filters.correlation.parseInvocationContextFromGatewayHeader
-import sollecitom.libs.swissknife.core.utils.CoreDataGenerator
+import sollecitom.libs.swissknife.core.utils.Generators
 import sollecitom.libs.swissknife.jwt.domain.JwtParty
 import sollecitom.libs.swissknife.jwt.domain.JwtProcessor
 import sollecitom.libs.swissknife.logger.core.loggable.Loggable
@@ -23,12 +23,12 @@ import org.http4k.lens.LensFailure
 object GatewayHttpFilter : Loggable() {
 
     /** Builds the request filter chain for the gateway: error catching, metrics, JWT parsing, context forwarding, and logging. */
-    context(definition: HttpApiDefinition, generator: CoreDataGenerator)
+    context(definition: HttpApiDefinition, generator: Generators)
     fun forRequests(meterRegistry: MeterRegistry, jwtProcessorConfiguration: JwtProcessor.Configuration, issuerForDomain: (String) -> JwtParty): Filter =
         forRequests(meterRegistry, jwtProcessorConfiguration, issuerForDomain, audienceForDomain = { it })
 
     /** Resolve issuer and audience from trusted configuration. Reject unknown authorities in the resolver. */
-    context(definition: HttpApiDefinition, generator: CoreDataGenerator)
+    context(definition: HttpApiDefinition, generator: Generators)
     fun forRequests(
         meterRegistry: MeterRegistry,
         jwtProcessorConfiguration: JwtProcessor.Configuration,

@@ -12,14 +12,14 @@ import org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS
 import sollecitom.libs.swissknife.core.domain.text.Name
 import sollecitom.libs.swissknife.core.domain.versioning.IntVersion
 import sollecitom.libs.swissknife.core.test.utils.testProvider
-import sollecitom.libs.swissknife.core.utils.CoreDataGenerator
+import sollecitom.libs.swissknife.core.utils.Generators
 import sollecitom.libs.swissknife.ddd.domain.Event
 import sollecitom.libs.swissknife.ddd.domain.Happening
 import sollecitom.libs.swissknife.ddd.test.utils.create
 import kotlin.time.Instant
 
 @TestInstance(PER_CLASS)
-class EventCompositeAvroSerdeTests : CoreDataGenerator by CoreDataGenerator.testProvider {
+class EventCompositeAvroSerdeTests : Generators by Generators.testProvider {
 
     private val testDataSchema: Schema = SchemaBuilder.record("TestData").namespace("acme.test").fields().requiredString("text").endRecord()
     private val testCompositeSchema: Schema = SchemaBuilder.record("TestComposite").namespace("acme.test").fields().name("data").type(testDataSchema).noDefault().name("metadata").type(Event.Metadata.avroSchema).noDefault().endRecord()

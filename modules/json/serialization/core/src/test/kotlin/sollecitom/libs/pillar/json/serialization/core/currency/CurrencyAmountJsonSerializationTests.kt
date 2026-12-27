@@ -2,7 +2,7 @@ package sollecitom.libs.pillar.json.serialization.core.currency
 
 import sollecitom.libs.pillar.json.serialization.test.utils.AcmeJsonSerdeTestSpecification
 import sollecitom.libs.swissknife.core.test.utils.testProvider
-import sollecitom.libs.swissknife.core.utils.CoreDataGenerator
+import sollecitom.libs.swissknife.core.utils.Generators
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
@@ -20,7 +20,7 @@ import sollecitom.libs.swissknife.core.domain.currency.known.pounds
 import sollecitom.libs.swissknife.core.domain.currency.known.yen
 
 @TestInstance(PER_CLASS)
-class CurrencyAmountJsonSerializationTests : AcmeJsonSerdeTestSpecification<CurrencyAmount>, CoreDataGenerator by CoreDataGenerator.testProvider {
+class CurrencyAmountJsonSerializationTests : AcmeJsonSerdeTestSpecification<CurrencyAmount>, Generators by Generators.testProvider {
 
     override val jsonSerde get() = CurrencyAmount.jsonSerde
 

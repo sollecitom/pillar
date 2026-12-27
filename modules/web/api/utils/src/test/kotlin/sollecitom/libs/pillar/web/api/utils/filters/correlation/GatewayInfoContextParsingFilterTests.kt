@@ -18,7 +18,7 @@ import sollecitom.libs.pillar.json.serialization.correlation.core.context.jsonSe
 import sollecitom.libs.pillar.web.api.utils.toHeaderValue
 import sollecitom.libs.pillar.web.api.utils.withInvocationContext
 import sollecitom.libs.swissknife.core.test.utils.testProvider
-import sollecitom.libs.swissknife.core.utils.CoreDataGenerator
+import sollecitom.libs.swissknife.core.utils.Generators
 import sollecitom.libs.swissknife.correlation.core.domain.context.InvocationContext
 import sollecitom.libs.swissknife.correlation.core.test.utils.context.authenticated
 import sollecitom.libs.swissknife.web.api.utils.filters.correlation.InvocationContextKeys
@@ -26,7 +26,7 @@ import sollecitom.libs.swissknife.web.api.utils.headers.HttpHeaderNames
 import sollecitom.libs.swissknife.web.api.utils.headers.of
 
 @TestInstance(PER_CLASS)
-class GatewayInfoContextParsingFilterTests : CoreDataGenerator by CoreDataGenerator.testProvider {
+class GatewayInfoContextParsingFilterTests : Generators by Generators.testProvider {
 
     private val headerNames = HttpHeaderNames.of(companyName = "acme")
     private val headerName = headerNames.correlation.invocationContext

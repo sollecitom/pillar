@@ -13,7 +13,7 @@ import org.http4k.filter.ResponseFilters
 import org.http4k.filter.ServerFilters
 import org.http4k.filter.inIntelliJOnly
 import org.http4k.lens.LensFailure
-import sollecitom.libs.swissknife.core.utils.CoreDataGenerator
+import sollecitom.libs.swissknife.core.utils.Generators
 import sollecitom.libs.swissknife.http4k.utils.AddContentLength
 import sollecitom.libs.swissknife.logger.core.loggable.Loggable
 import sollecitom.libs.swissknife.web.api.utils.api.HttpApiDefinition
@@ -26,7 +26,7 @@ import sollecitom.libs.pillar.web.api.utils.filters.correlation.parseInvocationC
 object StandardHttpFilter : Loggable() {
 
     /** Builds the request filter chain: error catching, lens validation, Micrometer metrics, GunZip, invocation context parsing, and logging context. */
-    context(definition: HttpApiDefinition, generator: CoreDataGenerator)
+    context(definition: HttpApiDefinition, generator: Generators)
     fun forRequests(meterRegistry: MeterRegistry): Filter = ServerFilters.catchAndLogErrors
         .then(
             ServerFilters.CatchLensFailure { request: Request, lensFailure: LensFailure ->

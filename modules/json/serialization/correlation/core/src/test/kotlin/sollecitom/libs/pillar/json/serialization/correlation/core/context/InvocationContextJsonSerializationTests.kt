@@ -2,7 +2,7 @@ package sollecitom.libs.pillar.json.serialization.correlation.core.context
 
 import sollecitom.libs.pillar.json.serialization.test.utils.AcmeJsonSerdeTestSpecification
 import sollecitom.libs.swissknife.core.test.utils.testProvider
-import sollecitom.libs.swissknife.core.utils.CoreDataGenerator
+import sollecitom.libs.swissknife.core.utils.Generators
 import sollecitom.libs.swissknife.correlation.core.domain.context.InvocationContext
 import sollecitom.libs.swissknife.correlation.core.domain.tenancy.Tenant
 import sollecitom.libs.swissknife.correlation.core.test.utils.context.authenticated
@@ -15,7 +15,7 @@ import org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS
 import java.util.*
 
 @TestInstance(PER_CLASS)
-class InvocationContextJsonSerializationTests : AcmeJsonSerdeTestSpecification<InvocationContext<*>>, CoreDataGenerator by CoreDataGenerator.testProvider {
+class InvocationContextJsonSerializationTests : AcmeJsonSerdeTestSpecification<InvocationContext<*>>, Generators by Generators.testProvider {
 
     override val jsonSerde get() = InvocationContext.jsonSerde
 

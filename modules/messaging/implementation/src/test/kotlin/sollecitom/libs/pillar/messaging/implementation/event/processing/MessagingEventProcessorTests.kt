@@ -35,7 +35,7 @@ import sollecitom.libs.swissknife.core.domain.identity.factory.invoke
 import sollecitom.libs.swissknife.core.domain.text.Name
 import sollecitom.libs.swissknife.core.domain.versioning.IntVersion
 import sollecitom.libs.swissknife.core.test.utils.testProvider
-import sollecitom.libs.swissknife.core.utils.CoreDataGenerator
+import sollecitom.libs.swissknife.core.utils.Generators
 import sollecitom.libs.swissknife.correlation.core.domain.context.InvocationContext
 import sollecitom.libs.swissknife.correlation.core.test.utils.testWithInvocationContext
 import sollecitom.libs.swissknife.ddd.domain.Event
@@ -53,7 +53,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 @TestInstance(PER_CLASS)
-class MessagingEventProcessorTests : CoreDataGenerator by CoreDataGenerator.Companion.testProvider {
+class MessagingEventProcessorTests : Generators by Generators.Companion.testProvider {
 
     @Test
     fun `processing events by reacting to them at application level`() = testWithInvocationContext {
@@ -314,7 +314,7 @@ class MessagingEventProcessorTests : CoreDataGenerator by CoreDataGenerator.Comp
     @Test
     fun `a processor must handle at least one event type`() {
 
-        val result = runCatching { EventProcessor.withMessages(flowOf(), handling { EventProcessingResult.Success }) }
+        val result = runCatching { EventProcessor.withMessages(flowOf(), handling { EventProcessingResult.Success }, onFatalFailure = failingTheTest) }
 
         assertThat(result).failedThrowing<IllegalArgumentException>()
     }

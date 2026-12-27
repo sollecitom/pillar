@@ -6,13 +6,13 @@ import sollecitom.libs.pillar.json.serialization.test.utils.AcmeJsonSerdeTestSpe
 import sollecitom.libs.swissknife.core.domain.text.Name
 import sollecitom.libs.swissknife.core.domain.versioning.IntVersion
 import sollecitom.libs.swissknife.core.test.utils.testProvider
-import sollecitom.libs.swissknife.core.utils.CoreDataGenerator
+import sollecitom.libs.swissknife.core.utils.Generators
 import sollecitom.libs.swissknife.ddd.domain.Event
 import sollecitom.libs.swissknife.ddd.domain.Happening
 import kotlin.time.Instant
 
 @TestInstance(PER_CLASS)
-class EventReferenceJsonSerializationTests : AcmeJsonSerdeTestSpecification<Event.Reference>, CoreDataGenerator by CoreDataGenerator.testProvider {
+class EventReferenceJsonSerializationTests : AcmeJsonSerdeTestSpecification<Event.Reference>, Generators by Generators.testProvider {
 
     override val jsonSerde get() = Event.Reference.jsonSerde
 

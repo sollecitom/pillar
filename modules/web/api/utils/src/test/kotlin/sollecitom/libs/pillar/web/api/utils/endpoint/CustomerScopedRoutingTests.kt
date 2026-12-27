@@ -16,7 +16,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS
 import sollecitom.libs.pillar.json.serialization.web.api.jsonSerde
 import sollecitom.libs.swissknife.core.test.utils.testProvider
-import sollecitom.libs.swissknife.core.utils.CoreDataGenerator
+import sollecitom.libs.swissknife.core.utils.Generators
 import sollecitom.libs.swissknife.correlation.core.domain.access.Access
 import sollecitom.libs.swissknife.correlation.core.domain.access.actor.Actor
 import sollecitom.libs.swissknife.correlation.core.domain.access.customer.Customer
@@ -31,7 +31,7 @@ import sollecitom.libs.swissknife.web.api.domain.error.ApiError
 import sollecitom.libs.swissknife.web.api.utils.filters.correlation.InvocationContextKeys
 
 @TestInstance(PER_CLASS)
-class CustomerScopedRoutingTests : CoreDataGenerator by CoreDataGenerator.testProvider {
+class CustomerScopedRoutingTests : Generators by Generators.testProvider {
 
     private val handler = routes("/things" bind GET toCustomerScoped { _, customer -> Response(OK).body(customer.id.stringValue) })
 

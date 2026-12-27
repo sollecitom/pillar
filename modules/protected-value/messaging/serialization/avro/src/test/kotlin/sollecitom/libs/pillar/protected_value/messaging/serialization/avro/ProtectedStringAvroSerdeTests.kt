@@ -4,7 +4,7 @@ import sollecitom.libs.pillar.protected_value.domain.ProtectedString
 import sollecitom.libs.pillar.avro.serialization.test.utils.AcmeAvroSerdeTestSpecification
 import sollecitom.libs.swissknife.core.domain.text.Name
 import sollecitom.libs.swissknife.core.test.utils.testProvider
-import sollecitom.libs.swissknife.core.utils.CoreDataGenerator
+import sollecitom.libs.swissknife.core.utils.Generators
 import sollecitom.libs.swissknife.cryptography.domain.factory.CryptographicOperations
 import sollecitom.libs.swissknife.cryptography.domain.key.generator.CryptographicKeyGenerator
 import sollecitom.libs.swissknife.cryptography.domain.key.generator.newAesKey
@@ -18,7 +18,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS
 
 @TestInstance(PER_CLASS)
-private class ProtectedStringAvroSerdeTests : AcmeAvroSerdeTestSpecification<ProtectedString>, CoreDataGenerator by CoreDataGenerator.testProvider, CryptographicKeyGenerator {
+private class ProtectedStringAvroSerdeTests : AcmeAvroSerdeTestSpecification<ProtectedString>, Generators by Generators.testProvider, CryptographicKeyGenerator {
 
     override val cryptographicOperations: CryptographicOperations = CryptographicOperations.bouncyCastle(secureRandom)
     private val key = newAesKey(variant = AES_256)

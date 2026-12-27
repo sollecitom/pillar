@@ -3,13 +3,13 @@ package sollecitom.libs.pillar.avro.serialization.correlation.core.access.author
 import sollecitom.libs.pillar.avro.serialization.test.utils.AcmeAvroSerdeTestSpecification
 import sollecitom.libs.swissknife.core.domain.text.Name
 import sollecitom.libs.swissknife.core.test.utils.testProvider
-import sollecitom.libs.swissknife.core.utils.CoreDataGenerator
+import sollecitom.libs.swissknife.core.utils.Generators
 import sollecitom.libs.swissknife.correlation.core.domain.access.authorization.Role
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS
 
 @TestInstance(PER_CLASS)
-private class RoleAvroSerdeTests : AcmeAvroSerdeTestSpecification<Role>, CoreDataGenerator by CoreDataGenerator.testProvider {
+private class RoleAvroSerdeTests : AcmeAvroSerdeTestSpecification<Role>, Generators by Generators.testProvider {
 
     override val avroSerde = Role.avroSerde
 

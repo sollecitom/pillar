@@ -2,7 +2,7 @@ package sollecitom.libs.pillar.json.serialization.correlation.core.access.actor
 
 import sollecitom.libs.pillar.json.serialization.test.utils.AcmeJsonSerdeTestSpecification
 import sollecitom.libs.swissknife.core.test.utils.testProvider
-import sollecitom.libs.swissknife.core.utils.CoreDataGenerator
+import sollecitom.libs.swissknife.core.utils.Generators
 import sollecitom.libs.swissknife.correlation.core.domain.access.actor.Actor
 import sollecitom.libs.swissknife.correlation.core.domain.access.actor.ActorOnBehalf
 import sollecitom.libs.swissknife.correlation.core.domain.access.actor.DirectActor
@@ -15,7 +15,7 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS
 
 @TestInstance(PER_CLASS)
-class DirectActorJsonSerializationTests : AcmeJsonSerdeTestSpecification<DirectActor>, CoreDataGenerator by CoreDataGenerator.testProvider {
+class DirectActorJsonSerializationTests : AcmeJsonSerdeTestSpecification<DirectActor>, Generators by Generators.testProvider {
 
     override val jsonSerde get() = DirectActor.jsonSerde
 
@@ -23,7 +23,7 @@ class DirectActorJsonSerializationTests : AcmeJsonSerdeTestSpecification<DirectA
 }
 
 @TestInstance(PER_CLASS)
-class ActorOnBehalfJsonSerializationTests : AcmeJsonSerdeTestSpecification<ActorOnBehalf>, CoreDataGenerator by CoreDataGenerator.testProvider {
+class ActorOnBehalfJsonSerializationTests : AcmeJsonSerdeTestSpecification<ActorOnBehalf>, Generators by Generators.testProvider {
 
     override val jsonSerde get() = ActorOnBehalf.jsonSerde
 
@@ -31,7 +31,7 @@ class ActorOnBehalfJsonSerializationTests : AcmeJsonSerdeTestSpecification<Actor
 }
 
 @TestInstance(PER_CLASS)
-class ImpersonatingActorJsonSerializationTests : AcmeJsonSerdeTestSpecification<ImpersonatingActor>, CoreDataGenerator by CoreDataGenerator.testProvider {
+class ImpersonatingActorJsonSerializationTests : AcmeJsonSerdeTestSpecification<ImpersonatingActor>, Generators by Generators.testProvider {
 
     override val jsonSerde get() = ImpersonatingActor.jsonSerde
 

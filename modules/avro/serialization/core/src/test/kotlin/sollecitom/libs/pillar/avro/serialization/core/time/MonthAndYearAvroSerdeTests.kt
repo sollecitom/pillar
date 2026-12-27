@@ -14,12 +14,12 @@ import sollecitom.libs.pillar.avro.serialization.test.utils.AcmeAvroSerdeTestSpe
 import sollecitom.libs.pillar.avro.serialization.test.utils.serializeWithUnknownEnumSymbol
 import sollecitom.libs.swissknife.core.domain.time.monthAndYear
 import sollecitom.libs.swissknife.core.test.utils.testProvider
-import sollecitom.libs.swissknife.core.utils.CoreDataGenerator
+import sollecitom.libs.swissknife.core.utils.Generators
 import sollecitom.libs.swissknife.kotlin.extensions.time.localDate
 import sollecitom.libs.swissknife.test.utils.assertions.failedThrowing
 
 @TestInstance(PER_CLASS)
-class MonthAndYearAvroSerdeTests : AcmeAvroSerdeTestSpecification<YearMonth>, CoreDataGenerator by CoreDataGenerator.testProvider {
+class MonthAndYearAvroSerdeTests : AcmeAvroSerdeTestSpecification<YearMonth>, Generators by Generators.testProvider {
 
     override val avroSerde = YearMonth.avroSerde
 

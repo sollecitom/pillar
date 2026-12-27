@@ -31,15 +31,15 @@ Defined in swissknife. Represents the access level of a request: `Access.Authent
 ### InvocationContext
 Defined in swissknife. The central correlation object that flows through every request and message. Contains `access`, `trace` (invocation ID, external IDs), `toggles` (feature flags), locale, target customer, and target tenant. Created at the gateway layer and propagated via HTTP headers and message properties.
 
-### CompanyConventions
-Defined in pillar (`pillar.acme.conventions.CompanyConventions`). A composite marker interface that bundles all convention interfaces: `MonitoringConventions`, `LoggingConventions`, `ContainerBasedTestConventions`, `MessagingConventions`, `LocaleConventions`, `HttpApiConventions`. The `Acme` object implements this interface, providing a single entry point for all conventions.
+### Conventions
+Defined in pillar (`pillar.acme.conventions.Conventions`). A composite marker interface that bundles all convention interfaces: `MonitoringConventions`, `LoggingConventions`, `ContainerBasedTestConventions`, `MessagingConventions`, `LocaleConventions`, `HttpApiConventions`. The `AcmeConventions` and `ExampleConventions` objects implement it, each a single entry point for all conventions.
 
 ### Roles
 Defined in pillar (`pillar.acme.business.domain.AcmeRoles`). The Acme-specific roles: `customer`, `expert`, `admin`. Extracted from JWT `realm_access.roles` claims, filtering to only recognized Acme roles.
 
 ## Module Organization
 
-The project is organized into 36 modules under `modules/`:
+The project is organized into modules under `modules/`:
 
 - **acme/** - Business domain and company conventions
 - **jwt/** - JWT claim parsing, domain types, and test utilities
@@ -52,8 +52,8 @@ The project is organized into 36 modules under `modules/`:
 - **protected-value/** - Protected/encrypted value types and serialization
 - **http/** - HTTP API definition conventions
 - **service/** - Service lifecycle logging and container-based test utilities
-- **prometheus/** - Prometheus/Micrometer meter registry setup
-- **open-api/** - OpenAPI specification compliance rules
+- **prometheus/** - Prometheus/Micrometer meter registry setup and shutdown
+- **open-api/** - OpenAPI specification compliance rules and the standard location of a service's OpenAPI definition
 
 ## Key Patterns
 
@@ -65,7 +65,7 @@ Two filter stacks are provided:
 - **`GatewayHttpFilter`** - For API gateway services: catches errors, handles lens failures, adds Micrometer metrics, parses JWT from Authorization header, parses invocation context from gateway header, adds context to logging stack.
 - **`StandardHttpFilter`** - For internal services behind a gateway: catches errors, handles lens failures, adds metrics, decompresses requests, parses invocation context from gateway header (no JWT parsing), adds context to logging stack.
 
-Both use Kotlin context receivers to inject `HttpApiDefinition` and `CoreDataGenerator`.
+Both use Kotlin context receivers to inject `HttpApiDefinition` and `Generators`.
 
 ### Routing Extensions
 The `RoutingExtensions` file provides `toAuthenticated`, `toUnauthenticated`, and `toWithInvocationContext` infix functions for http4k route definitions. These extract the `InvocationContext` from the request and run the handler within the appropriate context.

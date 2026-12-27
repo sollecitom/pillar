@@ -13,8 +13,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import sollecitom.libs.pillar.messaging.conventions.AcmeMessagePropertyNames
 import sollecitom.libs.pillar.messaging.implementation.message.processWithForkedContext
-import sollecitom.libs.swissknife.core.domain.lifecycle.ProcessHalter
-import sollecitom.libs.swissknife.core.utils.CoreDataGenerator
+import sollecitom.libs.swissknife.core.utils.Generators
 import sollecitom.libs.swissknife.ddd.domain.Event
 import sollecitom.libs.swissknife.ddd.domain.EventProcessor
 import sollecitom.libs.swissknife.logger.core.loggable.Loggable
@@ -31,8 +30,8 @@ private class MessagingEventProcessor<in EVENT : Event>(
     messages: Flow<ReceivedMessage<EVENT>>,
     scope: CoroutineScope,
     private val onFatalFailure: (Throwable) -> Unit,
-    private val coreDataGenerator: CoreDataGenerator
-) : EventProcessor, CoreDataGenerator by coreDataGenerator {
+    private val generators: Generators
+) : EventProcessor, Generators by generators {
 
     init {
         require(handler.handledTypes.isNotEmpty()) { "An event processor must handle at least one event type" }
@@ -98,42 +97,43 @@ private class MessagingEventProcessor<in EVENT : Event>(
     }
 }
 
-private val haltingTheProcess: (Throwable) -> Unit = ProcessHalter.system::halt
-
-/** Creates an [EventProcessor] that consumes events from a [MessageConnector], processing each with a forked invocation context. */
-context(generator: CoreDataGenerator)
+/**
+ * Creates an [EventProcessor] that consumes events from a [MessageConnector], processing each with a forked invocation context.
+ * [onFatalFailure] runs when the processor can't go on; a service typically halts the process there, waiting as long as its configuration allows for an orderly exit.
+ */
+context(generator: Generators)
 fun <EVENT : Event> EventProcessor.Companion.withMessageConnector(
     connector: MessageConnector<EVENT>,
     handler: EventHandler<EVENT>,
-    propertyNames: MessagePropertyNames = AcmeMessagePropertyNames,
-    onFatalFailure: (Throwable) -> Unit = haltingTheProcess
-): EventProcessor = withMessageConnector(CoroutineScope(SupervisorJob()), connector, handler, propertyNames, onFatalFailure)
+    onFatalFailure: (Throwable) -> Unit,
+    propertyNames: MessagePropertyNames = AcmeMessagePropertyNames
+): EventProcessor = withMessageConnector(CoroutineScope(SupervisorJob()), connector, handler, onFatalFailure, propertyNames)
 
-/** Creates an [EventProcessor] that consumes events from a [MessageConnector] within the given [scope]. */
-context(generator: CoreDataGenerator)
+/** Creates an [EventProcessor] that consumes events from a [MessageConnector] within the given [scope]. [onFatalFailure] runs when the processor can't go on. */
+context(generator: Generators)
 fun <EVENT : Event> EventProcessor.Companion.withMessageConnector(
     scope: CoroutineScope,
     connector: MessageConnector<EVENT>,
     handler: EventHandler<EVENT>,
-    propertyNames: MessagePropertyNames = AcmeMessagePropertyNames,
-    onFatalFailure: (Throwable) -> Unit = haltingTheProcess
-): EventProcessor = withMessages(connector.messages, handler, propertyNames, scope, onFatalFailure)
+    onFatalFailure: (Throwable) -> Unit,
+    propertyNames: MessagePropertyNames = AcmeMessagePropertyNames
+): EventProcessor = withMessages(connector.messages, handler, onFatalFailure, propertyNames, scope)
 
-/** Creates an [EventProcessor] from a raw message [Flow], useful when not using a [MessageConnector]. */
-context(generator: CoreDataGenerator)
+/** Creates an [EventProcessor] from a raw message [Flow], useful when not using a [MessageConnector]. [onFatalFailure] runs when the processor can't go on. */
+context(generator: Generators)
 fun <EVENT : Event> EventProcessor.Companion.withMessages(
     messages: Flow<ReceivedMessage<EVENT>>,
     handler: EventHandler<EVENT>,
+    onFatalFailure: (Throwable) -> Unit,
     propertyNames: MessagePropertyNames = AcmeMessagePropertyNames,
-    scope: CoroutineScope = CoroutineScope(SupervisorJob()),
-    onFatalFailure: (Throwable) -> Unit = haltingTheProcess
-): EventProcessor = MessagingEventProcessor(handler = handler, propertyNames = propertyNames, messages = messages, scope = scope, onFatalFailure = onFatalFailure, coreDataGenerator = generator)
+    scope: CoroutineScope = CoroutineScope(SupervisorJob())
+): EventProcessor = MessagingEventProcessor(handler = handler, propertyNames = propertyNames, messages = messages, scope = scope, onFatalFailure = onFatalFailure, generators = generator)
 
-/** Creates an [EventProcessor] from a raw message [Flow], using the [CoroutineScope] from the context receiver. */
-context(generator: CoreDataGenerator, scope: CoroutineScope)
+/** Creates an [EventProcessor] from a raw message [Flow], using the [CoroutineScope] from the context receiver. [onFatalFailure] runs when the processor can't go on. */
+context(generator: Generators, scope: CoroutineScope)
 fun <EVENT : Event> EventProcessor.Companion.withMessages(
     messages: Flow<ReceivedMessage<EVENT>>,
     handler: EventHandler<EVENT>,
-    propertyNames: MessagePropertyNames = AcmeMessagePropertyNames,
-    onFatalFailure: (Throwable) -> Unit = haltingTheProcess
-): EventProcessor = withMessages(messages, handler, propertyNames, scope, onFatalFailure)
+    onFatalFailure: (Throwable) -> Unit,
+    propertyNames: MessagePropertyNames = AcmeMessagePropertyNames
+): EventProcessor = withMessages(messages, handler, onFatalFailure, propertyNames, scope)

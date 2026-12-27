@@ -20,13 +20,13 @@ import org.slf4j.MDC
 import sollecitom.libs.pillar.correlation.logging.utils.toLoggingContext
 import sollecitom.libs.pillar.web.api.utils.endpoint.toAuthenticated
 import sollecitom.libs.swissknife.core.test.utils.testProvider
-import sollecitom.libs.swissknife.core.utils.CoreDataGenerator
+import sollecitom.libs.swissknife.core.utils.Generators
 import sollecitom.libs.swissknife.correlation.core.domain.context.InvocationContext
 import sollecitom.libs.swissknife.correlation.core.test.utils.context.authenticated
 import sollecitom.libs.swissknife.web.api.utils.filters.correlation.InvocationContextKeys
 
 @TestInstance(PER_CLASS)
-class InvocationContextLoggingFilterTests : CoreDataGenerator by CoreDataGenerator.testProvider {
+class InvocationContextLoggingFilterTests : Generators by Generators.testProvider {
 
     @Test
     fun `the invocation context is in the logging context of a handler running on another dispatcher`() {
