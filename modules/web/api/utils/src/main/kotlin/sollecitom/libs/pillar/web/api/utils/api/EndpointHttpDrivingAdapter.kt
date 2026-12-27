@@ -5,6 +5,7 @@ import sollecitom.libs.swissknife.configuration.domain.Environment
 import org.http4k.core.Request
 import sollecitom.libs.swissknife.core.domain.networking.Port
 import sollecitom.libs.swissknife.core.utils.Generators
+import sollecitom.libs.swissknife.logger.core.loggable.Loggable
 import sollecitom.libs.swissknife.web.api.domain.endpoint.Endpoint
 import sollecitom.libs.swissknife.web.api.utils.api.HttpApiDefinition
 import sollecitom.libs.swissknife.web.api.utils.api.HttpDrivingAdapter
@@ -32,7 +33,7 @@ class EndpointHttpDrivingAdapter internal constructor(private val endpoints: Set
 
     private fun mainHttpApi() = mainHttpApi(endpoints = endpoints, requestedPort = configuration.requestedPort, meterRegistry = meterRegistry)
 
-    companion object
+    companion object : Loggable()
 }
 
 /** Creates an [EndpointHttpDrivingAdapter] from environment configuration with context receivers for data generation and API definition. */

@@ -1,7 +1,11 @@
 package sollecitom.libs.pillar.web.api.test.utils.local.pod
 
+import sollecitom.libs.swissknife.core.domain.lifecycle.LifecycleManager
+import sollecitom.libs.swissknife.core.domain.lifecycle.ShutdownScope
+import sollecitom.libs.swissknife.core.domain.lifecycle.standard
 import sollecitom.libs.swissknife.core.test.utils.local.pod.LocalPod
 import sollecitom.libs.swissknife.kotlin.extensions.collections.circularIterator
+import sollecitom.libs.swissknife.logger.core.loggable.Loggable
 import sollecitom.libs.swissknife.web.api.test.utils.local.pod.LocalPodWithWebDrivingAdapter
 import sollecitom.libs.swissknife.web.service.domain.WithWebInterface
 import kotlinx.coroutines.coroutineScope
@@ -32,10 +36,11 @@ internal class TestContainersLocalPodWithDrivingAdapter<out CONTAINER>(private v
         logger.info { "Started local pod with container IDs ${instances.map { it.containerId }}" }
     }
 
-    override suspend fun stop() = coroutineScope {
+    override suspend fun stop() {
 
-        val stopping = instances.map { launch { it.stop() } }
-        stopping.joinAll()
+        logger.info { "Stopping local pod with container IDs ${instances.map { it.containerId }}" }
+        LifecycleManager.standard.stopAll { instances.forEach { it.shutdown() } }
+        logger.info { "Stopped local pod with $size instances" }
     }
 
     override val webInterface get() = nextInstance().webInterface
@@ -51,11 +56,15 @@ internal class TestContainersLocalPodWithDrivingAdapter<out CONTAINER>(private v
         override fun forInstanceWithLabel(label: String): String = instances.single { label == labelByInstance[it] }.logs
     }
 
-    companion object {
+    companion object : Loggable() {
         private const val DEMARCATION = "\n***********\n"
         private const val SPACING = "\n\n"
     }
 }
+
+// Each container logs under its own class, as each component of a service does.
+context(shutdown: ShutdownScope)
+private suspend fun GenericContainer<*>.shutdown() = shutdown.stopping(this) { stop() }
 
 fun <CONTAINER> LocalPodWithWebDrivingAdapter.Companion.testContainers(labelByInstance: Map<CONTAINER, String>): LocalPodWithWebDrivingAdapter where CONTAINER : WithWebInterface, CONTAINER : GenericContainer<out CONTAINER> = TestContainersLocalPodWithDrivingAdapter(labelByInstance)
 

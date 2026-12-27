@@ -9,5 +9,8 @@ dependencies {
     api(projects.webApiUtils)
     api(libs.swissknife.web.api.test.utils)
 
+    implementation(libs.swissknife.core.domain)
     implementation(projects.jsonSerializationWebApi)
+
+    testImplementation(libs.swissknife.test.utils)
 }

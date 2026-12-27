@@ -9,9 +9,6 @@ import sollecitom.libs.pillar.openapi.rules.util.OperationParametersTestSpecific
 import sollecitom.libs.swissknife.compliance.checker.domain.checkAgainstRules
 import sollecitom.libs.swissknife.compliance.checker.test.utils.isCompliant
 import sollecitom.libs.swissknife.compliance.checker.test.utils.isNotCompliantWithOnlyViolation
-import sollecitom.libs.swissknife.logger.core.JvmLoggerFactory
-import sollecitom.libs.swissknife.logging.standard.configuration.StandardLoggingConfiguration
-import sollecitom.libs.swissknife.logging.standard.configuration.applyTo
 import sollecitom.libs.swissknife.openapi.builder.OpenApiBuilder
 import sollecitom.libs.swissknife.openapi.builder.buildOpenApi
 import sollecitom.libs.swissknife.openapi.builder.content
@@ -41,10 +38,6 @@ private class StandardOpenApiRulesTests : OpenApiTestSpecification {
     override val validPath = "/people/{person-id}/close-friends"
     override val validOperationId = "getCloseFriends"
     override val validSummary = "Returns a list of close friends for the given person."
-
-    init {
-        StandardLoggingConfiguration(defaultMinimumLoggingLevel = sollecitom.libs.swissknife.logger.core.LoggingLevel.INFO).applyTo(JvmLoggerFactory)
-    }
 
     override fun openApi(version: OpenApiBuilder.OpenApiVersion, customize: OpenApiBuilder.() -> Unit): OpenAPI {
 

@@ -52,7 +52,7 @@ The project is organized into modules under `modules/`:
 - **protected-value/** - Protected/encrypted value types and serialization
 - **http/** - HTTP API definition conventions
 - **service/** - Service lifecycle logging and container-based test utilities
-- **prometheus/** - Prometheus/Micrometer meter registry setup and shutdown
+- **prometheus/** - Prometheus/Micrometer meter registry setup
 - **open-api/** - OpenAPI specification compliance rules and the standard location of a service's OpenAPI definition
 
 ## Key Patterns
@@ -86,6 +86,9 @@ Both stacks have corresponding schema compliance rule modules that enforce namin
 ### Test Specifications
 - `AcmeJsonSerdeTestSpecification` and `AcmeAvroSerdeTestSpecification` combine serialization round-trip testing with schema compliance checking using Acme-specific rules.
 - `ErrorsEndpointHttpTestSpecification` provides reusable tests for HTTP error handling (invalid access, bad content type, malformed JSON, invalid version).
+
+### Service Lifecycle and Logging
+A class logs through its own `companion object : Loggable()`. A service stops its components through swissknife's `LifecycleManager` (see "Managed Shutdown" in swissknife's CONTEXT.md), so pillar's test pods stop their containers with `LifecycleManager.standard.stopAll { }` too. The bookends `logServiceStarted()` and `logServiceStopped()` take the service's `ServiceInfo` from context and name the service and the instance. Tests observe logs with `withCapturedLogs { }` from swissknife's `logger-test-utils`, and never reconfigure `JvmLoggerFactory`, because tests run in parallel and the factory is process-wide.
 
 ### Conventions via Context Receivers
 Pillar makes heavy use of Kotlin context receivers. Convention interfaces (e.g., `MonitoringConventions`, `LoggingConventions`) act as capability markers. Functions require these as context parameters, ensuring conventions are only used where appropriate. For example, `prometheusMeterRegistry()` requires `MonitoringConventions` in scope.

@@ -7,7 +7,6 @@ dependencies {
     api(projects.serviceConventions)
     api(libs.micrometer.registry.prometheus)
     api(libs.micrometer.java21)
-    implementation(libs.swissknife.core.domain)
 
     testImplementation(libs.swissknife.test.utils)
 }

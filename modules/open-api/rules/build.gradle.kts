@@ -12,5 +12,6 @@ dependencies {
     testImplementation(libs.swissknife.openapi.checking.test.utils)
     testImplementation(libs.swissknife.kotlin.extensions)
     testImplementation(libs.swissknife.resource.utils)
-    testImplementation(libs.swissknife.logging.standard.slf4j.configuration)
+
+    testRuntimeOnly(libs.swissknife.logger.slf4j.adapter)
 }
