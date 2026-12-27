@@ -15,10 +15,10 @@ import sollecitom.libs.swissknife.messaging.test.utils.message.ReceivedMessageSp
 import sollecitom.libs.swissknife.messaging.test.utils.message.waitUntilAllAcked
 
 context(generator: Generators)
-suspend fun <EVENT : Event> List<ReceivedMessageSpy<out EVENT>>.processAndWaitUntilAllAcked(handler: EventHandler<EVENT>) = coroutineScope {
+suspend fun <EVENT : Event> List<ReceivedMessageSpy<out EVENT>>.processAndWaitUntilAllAcked(handler: EventHandler<EVENT>, environment: Environment = Environment.EMPTY) = coroutineScope {
 
     val halted = CompletableDeferred<Throwable>()
-    val processor = EventProcessor.withMessages(asFlow(), handler, environment = Environment.EMPTY, onFatalFailure = halted::complete)
+    val processor = EventProcessor.withMessages(asFlow(), handler, environment = environment, onFatalFailure = halted::complete)
     processor.start()
     val allAcked = async { waitUntilAllAcked() }
     try {

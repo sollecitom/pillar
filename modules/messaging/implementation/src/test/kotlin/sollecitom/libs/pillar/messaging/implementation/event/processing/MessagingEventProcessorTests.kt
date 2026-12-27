@@ -33,7 +33,9 @@ import sollecitom.libs.pillar.messaging.test.utils.message.withoutType
 import sollecitom.libs.swissknife.configuration.domain.ConfigurationProblem.OutOfRange
 import sollecitom.libs.swissknife.configuration.domain.ConfigurationRefused
 import sollecitom.libs.swissknife.configuration.domain.Environment
+import sollecitom.libs.swissknife.configuration.domain.ConfigurationProblem.UnknownSetting
 import sollecitom.libs.swissknife.configuration.domain.EnvironmentKey
+import sollecitom.libs.swissknife.configuration.domain.durationsInWholeMilliseconds
 import sollecitom.libs.swissknife.core.domain.identity.Id
 import sollecitom.libs.swissknife.core.domain.identity.factory.invoke
 import sollecitom.libs.swissknife.core.domain.text.Name
@@ -139,7 +141,7 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
 
     @Test
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun `the delay between retries starts from the configured initial delay and doubles up to the configured maximum`() = runTest {
+    fun `retrying a failing message with configured retry delays`() = runTest {
 
         val environment = Environment.from(mapOf(EnvironmentKey.eventProcessingRetryInitialDelay to "100ms", EnvironmentKey.eventProcessingRetryMaximumDelay to "300ms"))
         val message = testEvent1().asReceivedEventSpy()
@@ -153,6 +155,34 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
         message.awaitSuccessfulAck()
 
         assertThat(testScheduler.currentTime).isEqualTo((100 + 200 + 300 + 300 + 300).milliseconds.inWholeMilliseconds)
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `retrying a failing message with only a long initial retry delay set`() = runTest {
+
+        val environment = Environment.from(mapOf(EnvironmentKey.eventProcessingRetryInitialDelay to "2m"))
+        val message = testEvent1().asReceivedEventSpy()
+        var attempts = 0
+        val processor = EventProcessor.withMessages(flowOf(message), handlingBothTypes {
+            if (++attempts <= 3) error("A temporary error occurred")
+            EventProcessingResult.Success
+        }, scope = backgroundScope, environment = environment, onFatalFailure = failingTheTest)
+
+        processor.start()
+        message.awaitSuccessfulAck()
+
+        assertThat(testScheduler.currentTime).isEqualTo((2 + 2 + 2).minutes.inWholeMilliseconds)
+    }
+
+    @Test
+    fun `attempting to create a processor with a misspelt retry setting`() {
+
+        val environment = Environment.from("event.processing.retry.maximum.dely" to "1m")
+
+        val result = runCatching { EventProcessor.withMessages(flowOf(), handlingBothTypes { EventProcessingResult.Success }, environment = environment, onFatalFailure = failingTheTest) }
+
+        assertThat(result).failedThrowing<ConfigurationRefused>().prop(ConfigurationRefused::problems).containsExactly(UnknownSetting(key = "event-processing-retry-maximum-dely", root = "event.processing.retry"))
     }
 
     @Test
@@ -368,7 +398,7 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
     }
 
     private companion object {
-        const val ACCEPTED_DELAYS = "at least 1ms and at most 24d 20h 31m 23.647s"
+        val ACCEPTED_DELAYS = "at least ${durationsInWholeMilliseconds.start} and at most ${durationsInWholeMilliseconds.endInclusive}"
     }
 
     private val failingTheTest: (Throwable) -> Unit = { error -> throw AssertionError("The processor halted unexpectedly", error) }

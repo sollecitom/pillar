@@ -25,7 +25,7 @@ import sollecitom.libs.swissknife.messaging.domain.message.properties.MessagePro
 
 private class MessagingEventProcessor<in EVENT : Event>(
     private val handler: EventHandler<EVENT>,
-    private val retryDelays: RetryDelays,
+    private val retry: EventProcessingRetry,
     private val propertyNames: MessagePropertyNames,
     messages: Flow<ReceivedMessage<EVENT>>,
     scope: CoroutineScope,
@@ -72,7 +72,7 @@ private class MessagingEventProcessor<in EVENT : Event>(
 
     private suspend fun ReceivedMessage<EVENT>.retryingInPlace(action: suspend () -> Unit) {
 
-        var retryDelay = retryDelays.initial
+        var retryDelay = retry.initialDelay
         while (true) {
             try {
                 return action()
@@ -80,7 +80,7 @@ private class MessagingEventProcessor<in EVENT : Event>(
                 currentCoroutineContext().ensureActive()
                 logger.error(error = error) { "Failed to process message with ID ${id.stringRepresentation}, key $key, and event type $rawEventType. Retrying it in $retryDelay" }
                 delay(retryDelay)
-                retryDelay = retryDelays.after(retryDelay)
+                retryDelay = retry.delayAfter(retryDelay)
             }
         }
     }
@@ -96,7 +96,7 @@ private class MessagingEventProcessor<in EVENT : Event>(
 
 /**
  * Creates an [EventProcessor] that consumes events from a [MessageConnector], processing each with a forked invocation context.
- * A message that fails is retried in place, waiting the [eventProcessingRetryInitialDelay] [environment] sets and doubling each wait up to its [eventProcessingRetryMaximumDelay]; values out of range are refused here.
+ * A message whose processing or acknowledgement fails is retried in place, waiting the [eventProcessingRetryInitialDelay] [environment] sets and doubling each wait up to its [eventProcessingRetryMaximumDelay]; values out of range are refused here.
  * [onFatalFailure] runs when the processor can't go on; a service typically halts the process there, waiting as long as its configuration allows for an orderly exit.
  */
 context(generator: Generators)
@@ -128,7 +128,7 @@ fun <EVENT : Event> EventProcessor.Companion.withMessages(
     onFatalFailure: (Throwable) -> Unit,
     propertyNames: MessagePropertyNames = AcmeMessagePropertyNames,
     scope: CoroutineScope = CoroutineScope(SupervisorJob())
-): EventProcessor = MessagingEventProcessor(handler = handler, retryDelays = RetryDelays.from(environment), propertyNames = propertyNames, messages = messages, scope = scope, onFatalFailure = onFatalFailure, generators = generator)
+): EventProcessor = MessagingEventProcessor(handler = handler, retry = EventProcessingRetry.from(environment), propertyNames = propertyNames, messages = messages, scope = scope, onFatalFailure = onFatalFailure, generators = generator)
 
 /** Creates an [EventProcessor] from a raw message [Flow], using the [CoroutineScope] from the context receiver, retrying as [environment] sets. [onFatalFailure] runs when the processor can't go on. */
 context(generator: Generators, scope: CoroutineScope)

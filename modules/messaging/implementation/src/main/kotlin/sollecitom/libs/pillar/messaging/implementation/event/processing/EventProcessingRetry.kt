@@ -11,48 +11,50 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
-/** How long an event processor waits before retrying a message that failed for the first time, unless configured otherwise. */
-val defaultEventProcessingRetryInitialDelay: Duration = 1.seconds
-
-/** The longest an event processor waits between retries of a failing message, unless configured otherwise. */
-val defaultEventProcessingRetryMaximumDelay: Duration = 1.minutes
-
 /**
- * How long an event processor waits before retrying a message that failed for the first time, such as `1s`; each later wait doubles, up to the [eventProcessingRetryMaximumDelay].
+ * How long an event processor waits before retrying a message whose processing or acknowledgement failed for the first time, `1s` unless set; each later wait doubles, up to the [eventProcessingRetryMaximumDelay].
  * From `1ms` to `Int.MAX_VALUE` milliseconds, so a failing message never retries in a busy loop nor waits for ever.
  */
 val EnvironmentKey.eventProcessingRetryInitialDelay: Key<Duration> get() = initialDelayKey
 
 /**
- * The longest an event processor waits between retries of a failing message, such as `1m`, bounding how long a message that starts succeeding waits for its next attempt.
+ * The longest an event processor waits between retries of a failing message, `1m` unless set or the initial delay if that's longer, bounding how long a message that starts succeeding waits for its next attempt.
  * From the [eventProcessingRetryInitialDelay] to `Int.MAX_VALUE` milliseconds.
  */
-val EnvironmentKey.eventProcessingRetryMaximumDelay: Key<Duration> get() = maximumDelayKey
+val EnvironmentKey.eventProcessingRetryMaximumDelay: Key<Duration?> get() = maximumDelayKey
 
-internal data class RetryDelays(val initial: Duration, val maximum: Duration) {
+/** How an event processor retries in place a message whose processing or acknowledgement failed: waiting [initialDelay] first, then doubling each wait up to [maximumDelay]. */
+internal data class EventProcessingRetry(val initialDelay: Duration, val maximumDelay: Duration) {
 
-    fun after(delay: Duration) = (delay * 2).coerceAtMost(maximum)
+    fun delayAfter(delay: Duration) = (delay * 2).coerceAtMost(maximumDelay)
 
     companion object {
 
-        /** The retry delays [environment] sets, refusing values out of range and reporting keys under the retry settings that name none of them. */
-        fun from(environment: Environment): RetryDelays {
+        val defaultInitialDelay: Duration = 1.seconds
+
+        /** The maximum delay unless set, raised to the initial delay when that's longer, so setting only a long initial delay is never refused. */
+        val defaultMaximumDelay: Duration = 1.minutes
+
+        /** The retry [environment] sets, refusing values out of range and keys under `event.processing.retry` that name none of its settings. */
+        fun from(environment: Environment): EventProcessingRetry {
 
             val problems = ConfigurationProblems()
-            val initial = problems.within(EnvironmentKey.eventProcessingRetryInitialDelay, environment, accepted = durationsInWholeMilliseconds)
-            val maximum = problems.within(EnvironmentKey.eventProcessingRetryMaximumDelay, environment, accepted = durationsInWholeMilliseconds)
-            if (initial != null && maximum != null && maximum < initial) {
-                problems.add(OutOfRange(setting = maximumDelayKey.name, value = maximum.toString(), accepts = "at least '${initialDelayKey.name}', $initial"))
+            val initialDelay = problems.within(initialDelayKey, environment, accepted = durationsInWholeMilliseconds)
+            val maximumDelay = when {
+                maximumDelayKey.isSetIn(environment) -> problems.within(maximumDelayWhenSet, environment, accepted = durationsInWholeMilliseconds)?.also { maximum ->
+                    if (initialDelay != null && maximum < initialDelay) problems.add(OutOfRange(setting = maximumDelayKey.name, value = maximum.toString(), accepts = "at least '${initialDelayKey.name}', $initialDelay"))
+                }
+                else -> initialDelay?.coerceAtLeast(defaultMaximumDelay)
             }
-            problems.addUnknownKeys(environment, root = ROOT, settings = setOf(initialDelayKey, maximumDelayKey), unknownKeys = UnknownKeys.Report)
+            problems.addUnknownKeys(environment, root = ROOT, settings = setOf(initialDelayKey, maximumDelayKey), unknownKeys = UnknownKeys.Refuse)
             problems.reportAndRefuseIfAny()
-            return RetryDelays(initial = initial!!, maximum = maximum!!)
+            return EventProcessingRetry(initialDelay = initialDelay!!, maximumDelay = maximumDelay!!)
         }
     }
 }
 
 private const val ROOT = "event.processing.retry"
 
-// Declared after the defaults they read, which would otherwise still be unset.
-private val initialDelayKey = EnvironmentKey.duration().defaulted("$ROOT.initial.delay", defaultEventProcessingRetryInitialDelay)
-private val maximumDelayKey = EnvironmentKey.duration().defaulted("$ROOT.maximum.delay", defaultEventProcessingRetryMaximumDelay)
+private val initialDelayKey = EnvironmentKey.duration().defaulted("$ROOT.initial.delay", EventProcessingRetry.defaultInitialDelay)
+private val maximumDelayKey = EnvironmentKey.duration().optional("$ROOT.maximum.delay")
+private val maximumDelayWhenSet = EnvironmentKey.duration().required(maximumDelayKey.name)
