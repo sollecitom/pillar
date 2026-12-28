@@ -36,10 +36,10 @@ class EndpointHttpDrivingAdapter internal constructor(private val endpoints: Set
     companion object : Loggable()
 }
 
-/** Creates an [EndpointHttpDrivingAdapter] from environment configuration with context receivers for data generation and API definition. */
+/** Creates an [EndpointHttpDrivingAdapter] from environment configuration with context parameters for data generation and API definition. */
 context(generator: Generators, definition: HttpApiDefinition)
 fun EndpointHttpDrivingAdapter.Companion.create(endpoints: Set<Endpoint>, environment: Environment, meterRegistry: MeterRegistry) = EndpointHttpDrivingAdapter(endpoints, environment, meterRegistry, generator, definition)
 
-/** Creates an [EndpointHttpDrivingAdapter] from explicit configuration with context receivers for data generation and API definition. */
+/** Creates an [EndpointHttpDrivingAdapter] from explicit configuration with context parameters for data generation and API definition. */
 context(generator: Generators, definition: HttpApiDefinition)
 fun EndpointHttpDrivingAdapter.Companion.create(endpoints: Set<Endpoint>, configuration: HttpDrivingAdapter.Configuration, meterRegistry: MeterRegistry) = EndpointHttpDrivingAdapter(endpoints, configuration, meterRegistry, generator, definition)

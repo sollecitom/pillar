@@ -20,6 +20,7 @@ val EnvironmentKey.eventProcessingRetryInitialDelay: Key<Duration> get() = initi
 /**
  * The longest an event processor waits between retries of a failing message, `1m` unless set or the initial delay if that's longer, bounding how long a message that starts succeeding waits for its next attempt.
  * From the [eventProcessingRetryInitialDelay] to `Int.MAX_VALUE` milliseconds.
+ * The key reads only the raw setting, null when unset: the event processor derives the effective maximum from it and the initial delay.
  */
 val EnvironmentKey.eventProcessingRetryMaximumDelay: Key<Duration?> get() = maximumDelayKey
 
@@ -30,6 +31,7 @@ internal data class EventProcessingRetry(val initialDelay: Duration, val maximum
 
     companion object {
 
+        /** How long an event processor waits before its first retry of a failing message, unless [eventProcessingRetryInitialDelay] is set. */
         val defaultInitialDelay: Duration = 1.seconds
 
         /** The maximum delay unless set, raised to the initial delay when that's longer, so setting only a long initial delay is never refused. */

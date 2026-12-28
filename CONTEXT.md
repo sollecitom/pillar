@@ -32,7 +32,7 @@ Defined in swissknife. Represents the access level of a request: `Access.Authent
 Defined in swissknife. The central correlation object that flows through every request and message. Contains `access`, `trace` (invocation ID, external IDs), `toggles` (feature flags), locale, target customer, and target tenant. Created at the gateway layer and propagated via HTTP headers and message properties.
 
 ### Conventions
-Defined in pillar (`sollecitom.libs.pillar.acme.conventions.Conventions`). A composite marker interface extending every company convention interface, so a class delegating to it has the full set in scope. Each object implementing it in that file is a single entry point for all conventions, differing in the company whose locale conventions it takes.
+Defined in pillar (`sollecitom.libs.pillar.acme.conventions.Conventions`). A composite marker interface extending every company convention interface, so a class delegating to it has the full set in scope. Each object implementing it in that file is a full set of company conventions, a single entry point for all of them.
 
 ### Roles
 Defined in pillar (`sollecitom.libs.pillar.acme.business.domain.AcmeRoles`). The Acme-specific roles: `customer`, `expert`, `admin`. Extracted from JWT `realm_access.roles` claims, filtering to only recognized Acme roles.
