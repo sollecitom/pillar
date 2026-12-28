@@ -73,7 +73,7 @@ The `RoutingExtensions` file provides `toAuthenticated`, `toUnauthenticated`, an
 ### Messaging Conventions
 - `AcmeMessagePropertyNames` defines Acme-specific message property names (e.g., event type property is `"event-type"`).
 - `TopicAndJsonSerde` / `TopicAndSerde` bundle a topic with its serializer, implementing `MessageConverter`.
-- `MessagingEventProcessor` processes message flows with forked invocation contexts, handling success/failure/no-op outcomes.
+- `MessagingEventProcessor` processes message flows with forked invocation contexts, handling success/failure/no-op outcomes. It retries a failing message, and a failed acknowledgement, in place, with the delays its factories read from the `Environment` they take (`event.processing.retry.initial.delay` and `event.processing.retry.maximum.delay`).
 - Pulsar integration modules provide convenience functions to create consumers/producers from `TopicAndSerde` pairs.
 
 ### Serialization
