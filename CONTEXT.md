@@ -11,19 +11,19 @@ Pillar also depends on [acme-schema-catalogue](../acme-schema-catalogue) for sha
 ## Domain Model Overview
 
 ### Tenant
-Defined in swissknife (`swissknife.correlation.core.domain.tenancy.Tenant`). Represents a top-level organizational boundary. In pillar, the Acme tenant is `Tenant(id = StringId("acme.com"))`. A tenant scopes all operations and can be specified per-request via gateway headers.
+Defined in swissknife (`sollecitom.libs.swissknife.correlation.core.domain.tenancy.Tenant`). Represents a top-level organizational boundary. In pillar, the Acme tenant is `Tenant(id = StringId("acme.com"))`. A tenant scopes all operations and can be specified per-request via gateway headers.
 
 ### Customer
-Defined in swissknife (`swissknife.correlation.core.domain.access.customer.Customer`). Represents a paying organization/company within a tenant (e.g., "Wayne Industries"). Has an `id` and an `isTest` flag. The customer ID is extracted from the JWT `orgId` claim. Customers belong to a tenant.
+Defined in swissknife (`sollecitom.libs.swissknife.correlation.core.domain.access.customer.Customer`). Represents a paying organization/company within a tenant (e.g., "Wayne Industries"). Has an `id` and an `isTest` flag. The customer ID is extracted from the JWT `orgId` claim. Customers belong to a tenant.
 
 ### Organization
-Defined in pillar (`pillar.jwt.domain.Organization`). A JWT-level concept representing the organization a user belongs to, with an `id` (from JWT `orgId` claim) and a `name` (derived from the user's email domain). Maps to `Customer` when building the invocation context.
+Defined in pillar (`sollecitom.libs.pillar.jwt.domain.Organization`). A JWT-level concept representing the organization a user belongs to, with an `id` (from JWT `orgId` claim) and a `name` (derived from the user's email domain). Maps to `Customer` when building the invocation context.
 
 ### User
-Defined in pillar (`pillar.jwt.domain.User`). Represents an authenticated user extracted from JWT claims. Contains `id` (JWT subject), `organization`, `userName`, `emailAddress`, `firstName`, `lastName`, `otherNames`, and a computed `fullName`.
+Defined in pillar (`sollecitom.libs.pillar.jwt.domain.User`). Represents an authenticated user extracted from JWT claims. Contains `id` (JWT subject), `organization`, `userName`, `emailAddress`, `firstName`, `lastName`, `otherNames`, and a computed `fullName`.
 
 ### Actor
-Defined in swissknife (`swissknife.correlation.core.domain.access.actor.Actor`). Represents who is performing an action. The primary subtype used is `Actor.UserAccount`, which has an `id`, `locale`, `customer`, and `tenant`. Created from JWT parameters in `GatewayInvocationContextFilter`. Other actor types (service accounts, impersonation) are defined in swissknife but not yet fully supported in pillar's JWT parsing.
+Defined in swissknife (`sollecitom.libs.swissknife.correlation.core.domain.access.actor.Actor`). Represents who is performing an action. The primary subtype used is `Actor.UserAccount`, which has an `id`, `locale`, `customer`, and `tenant`. Created from JWT parameters in `GatewayInvocationContextFilter`. Other actor types (service accounts, impersonation) are defined in swissknife but not yet fully supported in pillar's JWT parsing.
 
 ### Access
 Defined in swissknife. Represents the access level of a request: `Access.Authenticated` (has an actor, origin, authorization, scope) or `Access.Unauthenticated` (has origin, authorization, scope, isTest flag). The web filters build the appropriate Access from JWT claims or lack thereof.
@@ -32,10 +32,10 @@ Defined in swissknife. Represents the access level of a request: `Access.Authent
 Defined in swissknife. The central correlation object that flows through every request and message. Contains `access`, `trace` (invocation ID, external IDs), `toggles` (feature flags), locale, target customer, and target tenant. Created at the gateway layer and propagated via HTTP headers and message properties.
 
 ### Conventions
-Defined in pillar (`pillar.acme.conventions.Conventions`). A composite marker interface that bundles all convention interfaces: `MonitoringConventions`, `LoggingConventions`, `ContainerBasedTestConventions`, `MessagingConventions`, `LocaleConventions`, `HttpApiConventions`. The `AcmeConventions` and `ExampleConventions` objects implement it, each a single entry point for all conventions.
+Defined in pillar (`sollecitom.libs.pillar.acme.conventions.Conventions`). A composite marker interface extending every company convention interface, so a class delegating to it has the full set in scope. Each object implementing it in that file is a single entry point for all conventions, differing in the company whose locale conventions it takes.
 
 ### Roles
-Defined in pillar (`pillar.acme.business.domain.AcmeRoles`). The Acme-specific roles: `customer`, `expert`, `admin`. Extracted from JWT `realm_access.roles` claims, filtering to only recognized Acme roles.
+Defined in pillar (`sollecitom.libs.pillar.acme.business.domain.AcmeRoles`). The Acme-specific roles: `customer`, `expert`, `admin`. Extracted from JWT `realm_access.roles` claims, filtering to only recognized Acme roles.
 
 ## Module Organization
 
@@ -65,7 +65,7 @@ Two filter stacks are provided:
 - **`GatewayHttpFilter`** - For API gateway services: catches errors, handles lens failures, adds Micrometer metrics, parses JWT from Authorization header, parses invocation context from gateway header, adds context to logging stack.
 - **`StandardHttpFilter`** - For internal services behind a gateway: catches errors, handles lens failures, adds metrics, decompresses requests, parses invocation context from gateway header (no JWT parsing), adds context to logging stack.
 
-Both use Kotlin context receivers to inject `HttpApiDefinition` and `Generators`.
+Both take `HttpApiDefinition` and `Generators` as Kotlin context parameters.
 
 ### Routing Extensions
 The `RoutingExtensions` file provides `toAuthenticated`, `toUnauthenticated`, and `toWithInvocationContext` infix functions for http4k route definitions. These extract the `InvocationContext` from the request and run the handler within the appropriate context.
@@ -90,8 +90,8 @@ Both stacks have corresponding schema compliance rule modules that enforce namin
 ### Service Lifecycle and Logging
 A class logs through its own `companion object : Loggable()`. A service stops its components through swissknife's `LifecycleManager` (see "Managed Shutdown" in swissknife's CONTEXT.md), so pillar's test pods stop their containers with `LifecycleManager.standard.stopAll { }` too. The bookends `logServiceStarted()` and `logServiceStopped()` take the service's `ServiceInfo` from context and name the service and the instance. Tests observe logs with `withCapturedLogs { }` from swissknife's `logger-test-utils`, and never reconfigure `JvmLoggerFactory`, because tests run in parallel and the factory is process-wide.
 
-### Conventions via Context Receivers
-Pillar makes heavy use of Kotlin context receivers. Convention interfaces (e.g., `MonitoringConventions`, `LoggingConventions`) act as capability markers. Functions require these as context parameters, ensuring conventions are only used where appropriate. For example, `prometheusMeterRegistry()` requires `MonitoringConventions` in scope.
+### Conventions via Context Parameters
+Pillar makes heavy use of Kotlin context parameters. Convention interfaces (e.g., `MonitoringConventions`, `LoggingConventions`) act as capability markers. Functions require these as context parameters, ensuring conventions are only used where appropriate. For example, `prometheusMeterRegistry()` requires `MonitoringConventions` in scope.
 
 ## What Belongs Here vs. in Swissknife
 
