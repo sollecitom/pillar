@@ -1,3 +1,3 @@
 # Acme Conventions
 
-Marker interfaces for company-wide conventions: `Conventions`, `MonitoringConventions`, `LoggingConventions`, `ContainerBasedTestConventions`, `MessagingConventions`, `LocaleConventions`, and `HttpApiConventions`. Used as Kotlin context receiver constraints to scope convention-dependent functions.
+Marker interfaces for company-wide conventions, one per concern, and `Conventions`, which extends them all. Functions that depend on a convention take its interface as a Kotlin context parameter, so they're callable only where that convention is in scope.
