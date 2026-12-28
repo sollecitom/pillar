@@ -15,7 +15,7 @@ import sollecitom.libs.swissknife.ddd.domain.forkAndLogInvocationContext
 import sollecitom.libs.swissknife.logger.core.loggable.Loggable
 import sollecitom.libs.swissknife.messaging.domain.message.ReceivedMessage
 
-/** Launches a coroutine that processes each message with a forked invocation context and structured logging. Uses the coroutine scope from the context receiver. */
+/** Launches a coroutine that processes each message with a forked invocation context and structured logging. Uses the coroutine scope from the context parameter. */
 context(scope: CoroutineScope, ids: UniqueIdGenerator, time: TimeGenerator, loggable: Loggable)
 fun <EVENT : Event> Flow<ReceivedMessage<EVENT>>.processWithForkedContext(start: CoroutineStart = LAZY, action: suspend context(InvocationContext<*>) (message: ReceivedMessage<EVENT>) -> Unit): Job = processWithForkedContext(scope, start, action)
 

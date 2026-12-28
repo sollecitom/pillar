@@ -130,7 +130,7 @@ fun <EVENT : Event> EventProcessor.Companion.withMessages(
     scope: CoroutineScope = CoroutineScope(SupervisorJob())
 ): EventProcessor = MessagingEventProcessor(handler = handler, retry = EventProcessingRetry.from(environment), propertyNames = propertyNames, messages = messages, scope = scope, onFatalFailure = onFatalFailure, generators = generator)
 
-/** Creates an [EventProcessor] from a raw message [Flow], using the [CoroutineScope] from the context receiver, retrying as [environment] sets. [onFatalFailure] runs when the processor can't go on. */
+/** Creates an [EventProcessor] from a raw message [Flow], using the [CoroutineScope] from the context parameter, retrying as [environment] sets. [onFatalFailure] runs when the processor can't go on. */
 context(generator: Generators, scope: CoroutineScope)
 fun <EVENT : Event> EventProcessor.Companion.withMessages(
     messages: Flow<ReceivedMessage<EVENT>>,
