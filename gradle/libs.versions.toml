@@ -8,7 +8,7 @@ micrometer = "1.18.1"
 sollecitom-swissknife = "1.0.103"
 sollecitom-acme-schema-catalogue = "1.0.21"
 # plugins
-sollecitom-gradle-plugins = "1.0.62"
+sollecitom-gradle-plugins = "1.0.63"
 palantir-git-plugin = "5.2.0"
 
 [libraries]
