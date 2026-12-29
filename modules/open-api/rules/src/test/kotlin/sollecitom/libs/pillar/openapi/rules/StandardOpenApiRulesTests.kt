@@ -498,6 +498,37 @@ private class StandardOpenApiRulesTests : OpenApiTestSpecification {
                 assertThat(violation.responsesWithoutAMandatoryExample).isEqualTo(mapOf("200" to setOf("application/json")))
             }
         }
+
+        @Test
+        fun `a failure response body must have an example`() {
+
+            val api = openApi {
+                path(validPath) {
+                    post {
+                        withValidFields()
+                        setValidRequestBody()
+                        responses {
+                            status(413) {
+                                description = "Some failure description."
+                                content {
+                                    mediaTypes {
+                                        add("application/problem+json") {
+                                            schema = StringSchema()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            val result = api.checkAgainstRules(AcmeOpenApiRules)
+
+            assertThat(result).isNotCompliantWithOnlyViolation<MandatoryResponseBodyExampleRule.Violation, OpenAPI> { violation ->
+                assertThat(violation.responsesWithoutAMandatoryExample).isEqualTo(mapOf("413" to setOf("application/problem+json")))
+            }
+        }
     }
 
     @Nested

@@ -5,7 +5,10 @@ import org.http4k.core.Filter
 import org.http4k.core.HttpHandler
 import org.http4k.core.Request
 import org.http4k.core.Response
-import org.http4k.core.Status
+import sollecitom.libs.pillar.web.api.utils.acmeFailure
+import sollecitom.libs.swissknife.web.api.domain.failure.HttpFailure
+import sollecitom.libs.swissknife.web.api.domain.failure.http.requestBodyNotGzip
+import sollecitom.libs.swissknife.web.api.domain.failure.http.requestBodyTooLarge
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.util.zip.CRC32
@@ -13,7 +16,7 @@ import java.util.zip.DataFormatException
 import java.util.zip.Inflater
 
 /**
- * Decompresses a gzipped request body whole before the handler runs, answering 413 when it decompresses to more than [maximumSize] bytes and 400 when it isn't one well-formed gzip member, in plain text like swissknife's own request body refusals.
+ * Decompresses a gzipped request body whole before the handler runs, answering 413 (`http.request-body-too-large`) when it decompresses to more than [maximumSize] bytes and 400 (`http.request-body-not-gzip`) when it isn't one well-formed gzip member, like swissknife's own request body refusals.
  * One member means one header, its deflate stream and a trailer whose checksum and length match, with nothing after it: no HTTP client sends several members, and the JDK's `GZIPInputStream` reads each further member one stack frame deeper, so thousands of empty ones overflow a virtual thread's stack.
  * http4k's `GunZip` decompresses as the body is read, so the same failures would surface inside a body lens, which answers any failure with 400, or escape the lenses as a 500.
  * A body that isn't marked as gzipped, or is empty, reaches the handler as it came.
@@ -27,8 +30,8 @@ internal class GunZipWithinLimit(private val maximumSize: Long) : Filter {
         } else {
             when (val decompression = request.body.stream.use { it.readBytes() }.gunzipped()) {
                 is Decompression.WithinLimit -> next(request.body(decompression.body))
-                Decompression.OverLimit -> Response.plainTextRefusal(Status.REQUEST_ENTITY_TOO_LARGE, "the decompressed request body is over the limit of $maximumSize bytes")
-                Decompression.NotOneGzipMember -> Response.plainTextRefusal(Status.BAD_REQUEST, "the request body is marked as gzip but isn't one well-formed gzip member")
+                Decompression.OverLimit -> Response.acmeFailure(HttpFailure.Refused.requestBodyTooLarge(maximumSizeInBytes = maximumSize))
+                Decompression.NotOneGzipMember -> Response.acmeFailure(HttpFailure.Refused.requestBodyNotGzip)
             }
         }
     }

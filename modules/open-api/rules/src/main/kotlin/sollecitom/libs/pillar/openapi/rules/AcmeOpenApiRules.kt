@@ -15,14 +15,15 @@ import io.swagger.v3.oas.models.PathItem.HttpMethod.*
 /**
  * Acme-specific OpenAPI compliance rules. Enforces conventions including:
  * lowercase-kebab-case paths, mandatory operation IDs and summaries, camelCase operation IDs,
- * request/response body requirements per HTTP method, JSON schema compliance for examples,
+ * request/response body requirements per HTTP method, JSON schema compliance for examples (failure bodies, `application/problem+json`, included),
  * and whitelisted OpenAPI versions (3.0.0, 3.1.0).
  */
 object AcmeOpenApiRules : ComplianceRuleSet<OpenAPI> {
 
     private val mediaTypesForRequestsThatMustHaveAnExample = setOf("application/json")
-    private val mediaTypesForResponsesThatMustHaveAnExample = setOf("application/json", "text/plain")
-    private val mediaTypesThatShouldComplyWithTheirSchema = setOf("application/json")
+    // A failure body (application/problem+json) is JSON too, so it needs an example that complies with its schema like any other.
+    private val mediaTypesForResponsesThatMustHaveAnExample = setOf("application/json", "application/problem+json", "text/plain")
+    private val mediaTypesThatShouldComplyWithTheirSchema = setOf("application/json", "application/problem+json")
     private val textFieldMustEndWithFullStop = MandatorySuffixTextFieldRule(".", true)
     private val whitelistedPathAlphabet by lazy { (lowercaseCaseLetters + '-').toSet() }
     private val whitelistedPathParametersAlphabet by lazy { (lowercaseCaseLetters + '-').toSet() }

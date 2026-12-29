@@ -7,6 +7,7 @@ dependencies {
     api(libs.swissknife.test.containers.utils)
     api(libs.swissknife.core.test.utils)
     api(projects.webApiUtils)
+    api(projects.webApiDomain)
     api(libs.swissknife.web.api.test.utils)
 
     implementation(libs.swissknife.core.domain)

@@ -23,7 +23,8 @@ object StandardHttpFilter {
 
     /**
      * Builds the request filter chain: error catching, lens validation, Micrometer metrics, gzip decompression, invocation context parsing, and logging context.
-     * A gzipped body is decompressed whole before any handler reads it: one that decompresses to more than the [configuration]'s maximum request body size is answered 413, as an uncompressed body that size is before this chain runs, and one that isn't gzip is answered 400.
+     * A gzipped body is decompressed whole before any handler reads it: one that decompresses to more than the [configuration]'s maximum request body size is answered 413 (`http.request-body-too-large`), as an uncompressed body that size is before this chain runs, and one that isn't gzip is answered 400 (`http.request-body-not-gzip`).
+     * Every refusal is an `application/problem+json` failure: a lens failure 400 (`http.invalid-request`) or 415 (`http.unsupported-media-type`), an invalid invocation context 400 (`acme.invalid-invocation-context`), and a failure while handling 500 (`http.server-failed`).
      */
     context(definition: HttpApiDefinition, generator: Generators)
     fun forRequests(meterRegistry: MeterRegistry, configuration: HttpDrivingAdapter.Configuration): Filter = ServerFilters.catchAndLogErrors

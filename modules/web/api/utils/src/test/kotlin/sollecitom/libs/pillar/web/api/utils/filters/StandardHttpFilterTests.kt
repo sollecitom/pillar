@@ -3,8 +3,6 @@ package sollecitom.libs.pillar.web.api.utils.filters
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
-import assertk.assertions.isNotNull
-import assertk.assertions.startsWith
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import org.http4k.core.Body
 import org.http4k.core.ContentType
@@ -13,13 +11,26 @@ import org.http4k.core.Method.POST
 import org.http4k.core.Request
 import org.http4k.core.Response
 import org.http4k.core.Status.Companion.BAD_REQUEST
+import org.http4k.core.Status.Companion.INTERNAL_SERVER_ERROR
 import org.http4k.core.Status.Companion.OK
 import org.http4k.core.Status.Companion.REQUEST_ENTITY_TOO_LARGE
+import org.http4k.core.Status.Companion.UNSUPPORTED_MEDIA_TYPE
 import org.http4k.core.then
 import org.http4k.lens.Invalid
 import org.http4k.lens.LensFailure
 import org.http4k.lens.Meta
+import org.http4k.lens.Missing
 import org.http4k.lens.ParamMeta
+import org.http4k.lens.Unsupported
+import sollecitom.libs.pillar.json.serialization.web.api.acmeJsonSerde
+import sollecitom.libs.swissknife.web.api.domain.failure.HttpFailure
+import sollecitom.libs.swissknife.web.api.domain.failure.http.InvalidRequest
+import sollecitom.libs.swissknife.web.api.domain.failure.http.RequestBodyNotGzip
+import sollecitom.libs.swissknife.web.api.domain.failure.http.RequestBodyTooLarge
+import sollecitom.libs.swissknife.web.api.domain.failure.http.ServerFailed
+import sollecitom.libs.swissknife.web.api.domain.failure.http.UnsupportedMediaType
+import sollecitom.libs.swissknife.web.api.utils.APPLICATION_PROBLEM_JSON
+import sollecitom.libs.swissknife.web.api.utils.receivedFailure
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS
@@ -53,7 +64,7 @@ class StandardHttpFilterTests : Generators by Generators.testProvider, HttpApiDe
         val response = handler(gzippedRequest(body))
 
         assertThat(response.status).isEqualTo(REQUEST_ENTITY_TOO_LARGE)
-        assertThat(response.bodyString()).isEqualTo("the decompressed request body is over the limit of $maximumRequestBodySize bytes")
+        assertThat(response.failure).isEqualTo(RequestBodyTooLarge(maximumSizeInBytes = maximumRequestBodySize))
         assertThat(handlerCalled).isFalse()
     }
 
@@ -70,7 +81,7 @@ class StandardHttpFilterTests : Generators by Generators.testProvider, HttpApiDe
         val response = handler(request)
 
         assertThat(response.status).isEqualTo(BAD_REQUEST)
-        assertThat(response.bodyString()).isEqualTo(NOT_ONE_GZIP_MEMBER)
+        assertThat(response.failure).isEqualTo(RequestBodyNotGzip)
         assertThat(handlerCalled).isFalse()
     }
 
@@ -88,7 +99,7 @@ class StandardHttpFilterTests : Generators by Generators.testProvider, HttpApiDe
         val response = handler(Request(POST, "/things").header("Content-Encoding", "gzip").body(Body(ByteBuffer.wrap(manyEmptyMembers))))
 
         assertThat(response.status).isEqualTo(BAD_REQUEST)
-        assertThat(response.bodyString()).isEqualTo(NOT_ONE_GZIP_MEMBER)
+        assertThat(response.failure).isEqualTo(RequestBodyNotGzip)
         assertThat(handlerCalled).isFalse()
     }
 
@@ -105,7 +116,7 @@ class StandardHttpFilterTests : Generators by Generators.testProvider, HttpApiDe
         val response = handler(Request(POST, "/things").header("Content-Encoding", "gzip").body(Body(ByteBuffer.wrap(withTrailingContent))))
 
         assertThat(response.status).isEqualTo(BAD_REQUEST)
-        assertThat(response.bodyString()).isEqualTo(NOT_ONE_GZIP_MEMBER)
+        assertThat(response.failure).isEqualTo(RequestBodyNotGzip)
         assertThat(handlerCalled).isFalse()
     }
 
@@ -138,7 +149,7 @@ class StandardHttpFilterTests : Generators by Generators.testProvider, HttpApiDe
     }
 
     @Test
-    fun `a lens failure whose description has a line break is answered 400, with the description in a plain-text body`() {
+    fun `a lens failure whose name has a line break is answered 400, with the lens metadata as the failure's facts`() {
 
         val failure = LensFailure(Invalid(Meta(required = true, location = "query", paramMeta = ParamMeta.StringParam, name = "first\nsecond", description = null, metadata = emptyMap())))
         val handler = StandardHttpFilter.forRequests(SimpleMeterRegistry(), configuration()).then { throw failure }
@@ -146,8 +157,8 @@ class StandardHttpFilterTests : Generators by Generators.testProvider, HttpApiDe
         val response = handler(Request(GET, "/things"))
 
         assertThat(response.status).isEqualTo(BAD_REQUEST)
-        assertThat(response.header("Content-Type")).isNotNull().startsWith(ContentType.TEXT_PLAIN.value)
-        assertThat(response.bodyString()).isEqualTo("query 'first\nsecond' must be string")
+        assertThat(response.header("Content-Type")).isEqualTo(ContentType.APPLICATION_PROBLEM_JSON.toHeaderValue())
+        assertThat(response.failure).isEqualTo(InvalidRequest(failures = listOf(InvalidRequest.Failure(location = "query", name = "first\nsecond", expected = "string", problem = InvalidRequest.Failure.Problem.Invalid))))
     }
 
     @Test
@@ -159,7 +170,44 @@ class StandardHttpFilterTests : Generators by Generators.testProvider, HttpApiDe
         val response = handler(Request(GET, "/things"))
 
         assertThat(response.status).isEqualTo(BAD_REQUEST)
-        assertThat(response.bodyString()).isEqualTo("query 'count' must be string")
+        assertThat(response.failure).isEqualTo(InvalidRequest(failures = listOf(InvalidRequest.Failure(location = "query", name = "count", expected = "string", problem = InvalidRequest.Failure.Problem.Invalid))))
+    }
+
+    @Test
+    fun `a lens failure for a missing part names it as missing`() {
+
+        val failure = LensFailure(Missing(Meta(required = true, location = "header", paramMeta = ParamMeta.StringParam, name = "x-request-id", description = null, metadata = emptyMap())))
+        val handler = StandardHttpFilter.forRequests(SimpleMeterRegistry(), configuration()).then { throw failure }
+
+        val response = handler(Request(GET, "/things"))
+
+        assertThat(response.status).isEqualTo(BAD_REQUEST)
+        assertThat(response.failure).isEqualTo(InvalidRequest(failures = listOf(InvalidRequest.Failure(location = "header", name = "x-request-id", expected = "string", problem = InvalidRequest.Failure.Problem.Missing))))
+    }
+
+    @Test
+    fun `a lens failure for a content type no lens accepts is answered 415, with its failure as the body`() {
+
+        val failure = LensFailure(Unsupported(Meta(required = true, location = "header", paramMeta = ParamMeta.StringParam, name = "Content-Type", description = null, metadata = emptyMap())), Invalid(Meta(required = true, location = "body", paramMeta = ParamMeta.ObjectParam, name = "body", description = null, metadata = emptyMap())))
+        val handler = StandardHttpFilter.forRequests(SimpleMeterRegistry(), configuration()).then { throw failure }
+
+        val response = handler(Request(POST, "/things").header("Content-Type", "text/plain").body("a body"))
+
+        assertThat(response.status).isEqualTo(UNSUPPORTED_MEDIA_TYPE)
+        assertThat(response.header("Content-Type")).isEqualTo(ContentType.APPLICATION_PROBLEM_JSON.toHeaderValue())
+        assertThat(response.failure).isEqualTo(UnsupportedMediaType)
+    }
+
+    @Test
+    fun `a lens failure about a response is the server's own failure, answered 500`() {
+
+        val failure = LensFailure(Invalid(Meta(required = true, location = "body", paramMeta = ParamMeta.ObjectParam, name = "body", description = null, metadata = emptyMap())), target = Response(OK))
+        val handler = StandardHttpFilter.forRequests(SimpleMeterRegistry(), configuration()).then { throw failure }
+
+        val response = handler(Request(GET, "/things"))
+
+        assertThat(response.status).isEqualTo(INTERNAL_SERVER_ERROR)
+        assertThat(response.failure).isEqualTo(ServerFailed)
     }
 
     private class UnreadableMessage : RuntimeException() {
@@ -173,7 +221,5 @@ class StandardHttpFilterTests : Generators by Generators.testProvider, HttpApiDe
 
     private fun ByteArray.gzipped(): ByteArray = ByteArrayOutputStream().also { output -> GZIPOutputStream(output).use { it.write(this) } }.toByteArray()
 
-    private companion object {
-        const val NOT_ONE_GZIP_MEMBER = "the request body is marked as gzip but isn't one well-formed gzip member"
-    }
+    private val Response.failure: HttpFailure get() = receivedFailure(HttpFailure.acmeJsonSerde).failure
 }

@@ -10,11 +10,13 @@ import org.http4k.core.Status.Companion.OK
 import org.http4k.core.with
 import org.http4k.routing.bind
 import org.http4k.routing.routes
-import org.json.JSONObject
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS
-import sollecitom.libs.pillar.json.serialization.web.api.jsonSerde
+import sollecitom.libs.pillar.json.serialization.web.api.acmeJsonSerde
+import sollecitom.libs.pillar.web.api.domain.failure.acme.CustomerRequired
+import sollecitom.libs.swissknife.web.api.domain.failure.HttpFailure
+import sollecitom.libs.swissknife.web.api.utils.receivedFailure
 import sollecitom.libs.swissknife.core.test.utils.testProvider
 import sollecitom.libs.swissknife.core.utils.Generators
 import sollecitom.libs.swissknife.correlation.core.domain.access.Access
@@ -27,7 +29,6 @@ import sollecitom.libs.swissknife.correlation.core.test.utils.access.actor.user
 import sollecitom.libs.swissknife.correlation.core.test.utils.access.authenticated
 import sollecitom.libs.swissknife.correlation.core.test.utils.context.authenticated
 import sollecitom.libs.swissknife.correlation.core.test.utils.customer.create
-import sollecitom.libs.swissknife.web.api.domain.error.ApiError
 import sollecitom.libs.swissknife.web.api.utils.filters.correlation.InvocationContextKeys
 
 @TestInstance(PER_CLASS)
@@ -67,7 +68,7 @@ class CustomerScopedRoutingTests : Generators by Generators.testProvider {
         val response = context.asRequest().let(handler)
 
         assertThat(response.status).isEqualTo(Status.FORBIDDEN)
-        assertThat(response.bodyString().let(::JSONObject).let(ApiError.jsonSerde::deserialize)).isEqualTo(ApiError(message = "The invocation requires a customer to scope it to", code = "01K70Q5Z3S9V2XG8M4T6HJ1RNC"))
+        assertThat(response.receivedFailure(HttpFailure.acmeJsonSerde).failure).isEqualTo(CustomerRequired)
     }
 
     @Test

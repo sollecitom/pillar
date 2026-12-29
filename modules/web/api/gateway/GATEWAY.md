@@ -63,7 +63,7 @@ believed downstream.
 | Issuer per domain | `request.uri.authority` is empty on Jetty, so every request uses `issuerForDomain("")` |
 | Tenant / customer | hard-coded `Example.tenant`; `Customer(isTest = false)` for every id |
 | Caller-supplied gateway headers | target customer/tenant, is-test and toggles are taken from the request without an entitlement check |
-| Error responses | every failure becomes `400` with the fixed message `Invalid invocation context`, where the gateway should answer `401` |
+| Error responses | every failure becomes `400` with the failure `acme.invalid-invocation-context`, where the gateway should answer `401` |
 | Claims | `acr` other than `0`/`1`, missing `allowed-origins` or `session_state` fail the request |
 | Organisation | derived from the email domain, which is wrong for subdomains and differently-cased domains |
 | Machine clients of event endpoints | no authentication scheme |

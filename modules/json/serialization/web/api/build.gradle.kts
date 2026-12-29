@@ -4,14 +4,13 @@ plugins {
 }
 
 dependencies {
-    api(projects.jsonSerializationCore)
-    api(libs.swissknife.web.api.domain)
+    api(projects.webApiDomain)
+    api(libs.swissknife.web.api.json.serialization)
 
     implementation(libs.acme.schema.catalogue.json.common)
-    implementation(libs.swissknife.kotlin.extensions)
 
     testImplementation(projects.jsonSerializationTestUtils)
-    testImplementation(libs.swissknife.correlation.core.test.utils)
-    testImplementation(libs.swissknife.core.test.utils)
+    testImplementation(projects.webApiTestUtils)
+    testImplementation(libs.swissknife.web.api.test.utils)
     testImplementation(libs.swissknife.test.utils)
 }

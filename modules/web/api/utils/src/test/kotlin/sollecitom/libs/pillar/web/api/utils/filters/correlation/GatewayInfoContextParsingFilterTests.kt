@@ -15,7 +15,12 @@ import org.http4k.core.then
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS
+import assertk.assertions.doesNotContain
 import sollecitom.libs.pillar.json.serialization.correlation.core.context.jsonSerde
+import sollecitom.libs.pillar.json.serialization.web.api.acmeJsonSerde
+import sollecitom.libs.pillar.web.api.domain.failure.acme.InvalidInvocationContext
+import sollecitom.libs.swissknife.web.api.domain.failure.HttpFailure
+import sollecitom.libs.swissknife.web.api.utils.receivedFailure
 import sollecitom.libs.pillar.web.api.utils.toHeaderValue
 import sollecitom.libs.pillar.web.api.utils.withInvocationContext
 import sollecitom.libs.swissknife.core.test.utils.testProvider
@@ -113,7 +118,7 @@ class GatewayInfoContextParsingFilterTests : Generators by Generators.testProvid
         val (response, logs) = withCapturedLogsOf(GatewayInfoContextParsingFilter) { handler(request) }
 
         assertThat(response.status).isEqualTo(BAD_REQUEST)
-        assertThat(response.bodyString()).isEqualTo(refusalReason)
+        assertThat(response.receivedFailure(HttpFailure.acmeJsonSerde).failure).isEqualTo(InvalidInvocationContext)
         assertThat(logs.single().message).contains("The invocation context doesn't match its schema")
     }
 
@@ -127,7 +132,7 @@ class GatewayInfoContextParsingFilterTests : Generators by Generators.testProvid
         val (response, logs) = withCapturedLogsOf(GatewayInfoContextParsingFilter) { handler(request) }
 
         assertThat(response.status).isEqualTo(BAD_REQUEST)
-        assertThat(response.bodyString()).isEqualTo(refusalReason)
+        assertThat(response.receivedFailure(HttpFailure.acmeJsonSerde).failure).isEqualTo(InvalidInvocationContext)
         assertThat(logs.single().message).contains("not standard JSON")
     }
 
@@ -142,7 +147,7 @@ class GatewayInfoContextParsingFilterTests : Generators by Generators.testProvid
         val (response, logs) = withCapturedLogsOf(GatewayInfoContextParsingFilter) { handler(request) }
 
         assertThat(response.status).isEqualTo(BAD_REQUEST)
-        assertThat(response.bodyString()).isEqualTo(refusalReason)
+        assertThat(response.receivedFailure(HttpFailure.acmeJsonSerde).failure).isEqualTo(InvalidInvocationContext)
         assertThat(logs.single().message).contains("the bytes aren't UTF-8")
     }
 
@@ -156,7 +161,8 @@ class GatewayInfoContextParsingFilterTests : Generators by Generators.testProvid
         val (response, logs) = withCapturedLogsOf(GatewayInfoContextParsingFilter) { handler(request) }
 
         assertThat(response.status).isEqualTo(BAD_REQUEST)
-        assertThat(response.bodyString()).isEqualTo(refusalReason)
+        assertThat(response.receivedFailure(HttpFailure.acmeJsonSerde).failure).isEqualTo(InvalidInvocationContext)
+        assertThat(response.bodyString()).doesNotContain("attacker-chosen")
         assertThat(logs).hasSize(1)
     }
 
@@ -187,7 +193,6 @@ class GatewayInfoContextParsingFilterTests : Generators by Generators.testProvid
     // A header holding [depth] objects, each the only value of the one around it.
     private fun nestedObjects(depth: Int): String = ("{\"a\":".repeat(depth - 1) + "{}" + "}".repeat(depth - 1)).toByteArray().let(Base64.getUrlEncoder().withoutPadding()::encodeToString)
 
-    private val refusalReason get() = "The $headerName header must appear at most once, as the base64url encoding of a valid invocation context"
 
     private fun parsingFilter() = InvocationContextFilters.parseInvocationContextFromGatewayHeader(headerNames.correlation)
 }

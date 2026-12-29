@@ -11,7 +11,9 @@ import sollecitom.libs.swissknife.correlation.core.domain.context.forked
 import sollecitom.libs.swissknife.web.api.utils.api.HttpApiDefinition
 import sollecitom.libs.swissknife.web.api.utils.headers.HttpHeaderNames
 import org.http4k.core.*
-import sollecitom.libs.pillar.web.api.utils.filters.plainTextRefusal
+import sollecitom.libs.pillar.web.api.domain.failure.acme.invalidInvocationContext
+import sollecitom.libs.pillar.web.api.utils.acmeFailure
+import sollecitom.libs.swissknife.web.api.domain.failure.HttpFailure
 import sollecitom.libs.swissknife.web.api.utils.filters.correlation.InvocationContextKeys
 
 /** Creates a filter that parses the invocation context from a gateway-forwarded header and forks it for the current invocation. */
@@ -34,11 +36,11 @@ internal class GatewayInfoContextParsingFilter(private val key: InvocationContex
         else -> with(key.mandatory of context, key.optional of context)
     }
 
-    // The cause can repeat what the header held, such as a key or value the schema refused, so it goes to the log and the client gets a fixed reason.
+    // The cause can repeat what the header held, such as a key or value the schema refused, so it goes to the log and the client gets the reason alone.
     private fun refusal(request: Request, cause: Throwable): Response {
 
         logger.info { "Refused the invocation context of a request with method ${request.method} on path '${request.uri.path}': ${cause.description()}" }
-        return Response.plainTextRefusal(Status.BAD_REQUEST, "The ${headerNames.invocationContext} header must appear at most once, as the base64url encoding of a valid invocation context")
+        return Response.acmeFailure(HttpFailure.Refused.invalidInvocationContext)
     }
 
     private fun invocationContext(request: Request, headerNames: HttpHeaderNames.Correlation): InvocationContext<Access>? {

@@ -1,7 +1,11 @@
 package sollecitom.libs.pillar.web.api.test.utils
 
+import assertk.all
 import assertk.assertThat
+import assertk.assertions.each
 import assertk.assertions.isEqualTo
+import assertk.assertions.isNotEmpty
+import assertk.assertions.prop
 import org.http4k.core.Body
 import org.http4k.core.ContentType
 import org.http4k.core.Method
@@ -15,7 +19,11 @@ import sollecitom.libs.swissknife.http4k.utils.body
 import sollecitom.libs.swissknife.http4k.utils.contentLength
 import sollecitom.libs.swissknife.http4k.utils.contentType
 import sollecitom.libs.swissknife.openapi.validation.request.validator.ValidationReportError
-import sollecitom.libs.swissknife.web.api.domain.error.ErrorCode
+import sollecitom.libs.pillar.web.api.domain.failure.acme.authenticatedAccessRequired
+import sollecitom.libs.swissknife.web.api.domain.failure.HttpFailure
+import sollecitom.libs.swissknife.web.api.domain.failure.http.InvalidRequest
+import sollecitom.libs.swissknife.web.api.domain.failure.http.requestBodyTooLarge
+import sollecitom.libs.swissknife.web.api.domain.failure.http.unsupportedMediaType
 import sollecitom.libs.swissknife.web.api.test.utils.EndpointTestSpecification
 import sollecitom.libs.swissknife.web.api.utils.api.DEFAULT_MAXIMUM_REQUEST_BODY_SIZE
 import sollecitom.libs.swissknife.web.api.utils.api.HttpDrivingAdapter
@@ -48,7 +56,7 @@ interface ErrorsEndpointHttpTestSpecification : EndpointTestSpecification {
         val response = api(request)
 
         assertThat(response).compliesWithOpenApiForRequest(request)
-        assertThat(response).isApiErrorWithCode(code = ErrorCode.AuthenticatedAccessRequired)
+        assertThat(response).isFailure(HttpFailure.Refused.authenticatedAccessRequired)
     }
 
     @Test
@@ -63,7 +71,7 @@ interface ErrorsEndpointHttpTestSpecification : EndpointTestSpecification {
         val response = api(request)
 
         assertThat(response).compliesWithOpenApiForRequest(request)
-        assertThat(response.status).isEqualTo(Status.Companion.UNSUPPORTED_MEDIA_TYPE)
+        assertThat(response).isFailure(HttpFailure.Refused.unsupportedMediaType)
     }
 
     @Test
@@ -78,7 +86,10 @@ interface ErrorsEndpointHttpTestSpecification : EndpointTestSpecification {
         val response = api(request)
 
         assertThat(response).compliesWithOpenApiForRequest(request)
-        assertThat(response.status).isEqualTo(Status.Companion.BAD_REQUEST)
+        assertThat(response).isFailureOf<InvalidRequest>().prop(InvalidRequest::failures).all {
+            isNotEmpty()
+            each { failure -> failure.prop(InvalidRequest.Failure::location).isEqualTo("body") }
+        }
     }
 
     @Test
@@ -92,7 +103,7 @@ interface ErrorsEndpointHttpTestSpecification : EndpointTestSpecification {
         val response = api(request)
 
         assertThat(response).compliesWithOpenApiForRequest(request)
-        assertThat(response.status).isEqualTo(Status.Companion.REQUEST_ENTITY_TOO_LARGE)
+        assertThat(response).isFailure(HttpFailure.Refused.requestBodyTooLarge(maximumSizeInBytes = maximumRequestBodySize))
     }
 
     @Test
@@ -105,7 +116,7 @@ interface ErrorsEndpointHttpTestSpecification : EndpointTestSpecification {
         val response = api(request)
 
         assertThat(response).compliesWithOpenApiForRequest(request)
-        assertThat(response.status).isEqualTo(Status.Companion.REQUEST_ENTITY_TOO_LARGE)
+        assertThat(response).isFailure(HttpFailure.Refused.requestBodyTooLarge(maximumSizeInBytes = maximumRequestBodySize))
     }
 
     @Test
@@ -118,7 +129,7 @@ interface ErrorsEndpointHttpTestSpecification : EndpointTestSpecification {
         val response = api(request)
 
         assertThat(response).compliesWithOpenApiForRequest(request)
-        assertThat(response.status).isEqualTo(Status.Companion.REQUEST_ENTITY_TOO_LARGE)
+        assertThat(response).isFailure(HttpFailure.Refused.requestBodyTooLarge(maximumSizeInBytes = maximumRequestBodySize))
     }
 
     @Test

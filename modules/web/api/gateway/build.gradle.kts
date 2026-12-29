@@ -11,6 +11,7 @@ dependencies {
     api(libs.swissknife.core.utils)
     implementation(libs.swissknife.logger.core)
     api(projects.webApiUtils)
+    implementation(projects.webApiDomain)
 
     implementation(libs.caffeine)
     implementation(libs.swissknife.kotlin.failure.policy)
