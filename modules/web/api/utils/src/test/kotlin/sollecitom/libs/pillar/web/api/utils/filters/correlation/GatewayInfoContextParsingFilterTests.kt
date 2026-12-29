@@ -24,6 +24,7 @@ import sollecitom.libs.swissknife.correlation.core.test.utils.context.authentica
 import sollecitom.libs.swissknife.web.api.utils.filters.correlation.InvocationContextKeys
 import sollecitom.libs.swissknife.web.api.utils.headers.HttpHeaderNames
 import sollecitom.libs.swissknife.web.api.utils.headers.of
+import java.util.Base64
 
 @TestInstance(PER_CLASS)
 class GatewayInfoContextParsingFilterTests : Generators by Generators.testProvider {
@@ -110,6 +111,33 @@ class GatewayInfoContextParsingFilterTests : Generators by Generators.testProvid
 
         assertThat(response.status).isEqualTo(BAD_REQUEST)
         assertThat(response.status.description).contains("The invocation context doesn't match its schema")
+    }
+
+    @Test
+    fun `an invocation context header whose JSON has content after it is rejected`() {
+
+        val handler = parsingFilter().then { Response(OK) }
+        val json = InvocationContext.authenticated().let(InvocationContext.jsonSerde::serialize).toString() + " and more"
+        val request = Request(GET, "/").header(headerName, Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray()))
+
+        val response = handler(request)
+
+        assertThat(response.status).isEqualTo(BAD_REQUEST)
+        assertThat(response.status.description).contains("not standard JSON")
+    }
+
+    @Test
+    fun `an invocation context header whose bytes aren't UTF-8 is rejected`() {
+
+        val handler = parsingFilter().then { Response(OK) }
+        val json = InvocationContext.authenticated().let(InvocationContext.jsonSerde::serialize).toString().toByteArray()
+        val notUtf8 = json.copyOf(json.size - 1) + byteArrayOf(0xC3.toByte(), '}'.code.toByte())
+        val request = Request(GET, "/").header(headerName, Base64.getUrlEncoder().withoutPadding().encodeToString(notUtf8))
+
+        val response = handler(request)
+
+        assertThat(response.status).isEqualTo(BAD_REQUEST)
+        assertThat(response.status.description).contains("the bytes aren't UTF-8")
     }
 
     private fun parsingFilter() = InvocationContextFilters.parseInvocationContextFromGatewayHeader(headerNames.correlation)
