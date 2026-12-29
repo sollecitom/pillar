@@ -6,9 +6,9 @@ caffeine = "3.3.1"
 test-containers = "2.0.5"
 micrometer = "1.18.1"
 sollecitom-swissknife = "1.0.105"
-sollecitom-acme-schema-catalogue = "1.0.21"
+sollecitom-acme-schema-catalogue = "1.0.22"
 # plugins
-sollecitom-gradle-plugins = "1.0.64"
+sollecitom-gradle-plugins = "1.0.66"
 
 [libraries]
 sollecitom-gradle-plugins-base = { module = "sollecitom.gradle-plugins:base", version.ref = "sollecitom-gradle-plugins" }
