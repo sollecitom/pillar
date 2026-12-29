@@ -28,6 +28,6 @@ class MonthAndYearJsonSerializationTests : AcmeJsonSerdeTestSpecification<YearMo
 
         val result = runCatching { jsonSerde.deserialize(json) }
 
-        assertThat(result).failedThrowing<ArithmeticException>()
+        assertThat(result).failedThrowing<IllegalArgumentException>()
     }
 }
