@@ -10,4 +10,4 @@ import sollecitom.libs.swissknife.web.api.utils.api.mainHttpApi
 
 /** Creates a main HTTP API with standard Acme filters (error handling, metrics, correlation context, gzip), listening and limiting request bodies as [configuration] says. */
 context(definition: HttpApiDefinition, generator: Generators)
-fun mainHttpApi(endpoints: Set<Endpoint>, configuration: HttpDrivingAdapter.Configuration, meterRegistry: MeterRegistry) = mainHttpApi(endpoints, configuration.requestedPort, configuration.maximumRequestBodySize, StandardHttpFilter.forRequests(meterRegistry), StandardHttpFilter.forResponses())
+fun mainHttpApi(endpoints: Set<Endpoint>, configuration: HttpDrivingAdapter.Configuration, meterRegistry: MeterRegistry) = mainHttpApi(endpoints, configuration.requestedPort, configuration.maximumRequestBodySize, StandardHttpFilter.forRequests(meterRegistry, configuration), StandardHttpFilter.forResponses())

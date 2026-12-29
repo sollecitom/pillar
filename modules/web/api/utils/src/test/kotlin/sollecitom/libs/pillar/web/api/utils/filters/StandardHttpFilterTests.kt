@@ -1,0 +1,90 @@
+package sollecitom.libs.pillar.web.api.utils.filters
+
+import assertk.assertThat
+import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
+import org.http4k.core.Body
+import org.http4k.core.Method.POST
+import org.http4k.core.Request
+import org.http4k.core.Response
+import org.http4k.core.Status.Companion.BAD_REQUEST
+import org.http4k.core.Status.Companion.OK
+import org.http4k.core.Status.Companion.REQUEST_ENTITY_TOO_LARGE
+import org.http4k.core.then
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS
+import sollecitom.libs.swissknife.core.domain.networking.RequestedPort
+import sollecitom.libs.swissknife.core.test.utils.testProvider
+import sollecitom.libs.swissknife.core.utils.Generators
+import sollecitom.libs.swissknife.web.api.utils.api.HttpApiDefinition
+import sollecitom.libs.swissknife.web.api.utils.api.HttpDrivingAdapter
+import sollecitom.libs.swissknife.web.api.utils.headers.HttpHeaderNames
+import sollecitom.libs.swissknife.web.api.utils.headers.of
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.util.zip.GZIPOutputStream
+
+@TestInstance(PER_CLASS)
+class StandardHttpFilterTests : Generators by Generators.testProvider, HttpApiDefinition {
+
+    override val headerNames = HttpHeaderNames.of(companyName = "acme")
+    private val maximumRequestBodySize = 1024L
+
+    @Test
+    fun `a gzipped body that decompresses to more than the maximum request body size is refused with 413 before the handler reads it`() {
+
+        var handlerCalled = false
+        val handler = StandardHttpFilter.forRequests(SimpleMeterRegistry(), configuration()).then { request ->
+            handlerCalled = true
+            Response(OK).body(request.bodyString())
+        }
+        val body = ByteArray(maximumRequestBodySize.toInt() + 1)
+
+        val response = handler(gzippedRequest(body))
+
+        assertThat(response.status).isEqualTo(REQUEST_ENTITY_TOO_LARGE)
+        assertThat(response.bodyString()).isEqualTo("the decompressed request body is over the limit of $maximumRequestBodySize bytes")
+        assertThat(handlerCalled).isFalse()
+    }
+
+    @Test
+    fun `a body marked as gzipped that isn't gzip is refused with 400 before the handler reads it`() {
+
+        var handlerCalled = false
+        val handler = StandardHttpFilter.forRequests(SimpleMeterRegistry(), configuration()).then { request ->
+            handlerCalled = true
+            Response(OK).body(request.bodyString())
+        }
+        val request = Request(POST, "/things").header("Content-Encoding", "gzip").body("not gzip")
+
+        val response = handler(request)
+
+        assertThat(response.status).isEqualTo(BAD_REQUEST)
+        assertThat(response.bodyString()).isEqualTo("the request body is marked as gzip but isn't")
+        assertThat(handlerCalled).isFalse()
+    }
+
+    @Test
+    fun `a gzipped body that decompresses to the maximum request body size reaches the handler decompressed`() {
+
+        var receivedBody: ByteArray? = null
+        val handler = StandardHttpFilter.forRequests(SimpleMeterRegistry(), configuration()).then { request ->
+            receivedBody = request.body.stream.readBytes()
+            Response(OK)
+        }
+        val body = ByteArray(maximumRequestBodySize.toInt()) { index -> index.toByte() }
+
+        val response = handler(gzippedRequest(body))
+
+        assertThat(response.status).isEqualTo(OK)
+        assertThat(receivedBody?.toList()).isEqualTo(body.toList())
+    }
+
+    private fun configuration() = HttpDrivingAdapter.Configuration(requestedPort = RequestedPort.randomAvailable, maximumRequestBodySize = maximumRequestBodySize)
+
+    private fun gzippedRequest(body: ByteArray) = Request(POST, "/things").header("Content-Encoding", "gzip").body(Body(ByteBuffer.wrap(body.gzipped())))
+
+    private fun ByteArray.gzipped(): ByteArray = ByteArrayOutputStream().also { output -> GZIPOutputStream(output).use { it.write(this) } }.toByteArray()
+}

@@ -69,6 +69,6 @@ believed downstream.
 | Organisation | derived from the email domain, which is wrong for subdomains and differently-cased domains |
 | Machine clients of event endpoints | no authentication scheme |
 | Route-level authorisation | none |
-| Body size limits | none |
+| Body size limits | a server built from endpoints (swissknife's `HttpApi`) answers `413` to a body over `request.body.max.size`; the gateway doesn't decompress bodies, and the services behind it apply the same limit after decompressing (`StandardHttpFilter`) |
 | Client-supplied invocation-context header | not stripped: with the gateway's own it makes two, which the service rejects with `400` |
 | Error logging | validation failures are logged with the full request URI, query included |
