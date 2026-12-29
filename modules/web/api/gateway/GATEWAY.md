@@ -61,7 +61,6 @@ believed downstream.
 |---|---|
 | JWT audience | skipped (`setSkipDefaultAudienceValidation`); `aud` as an array is rejected |
 | Issuer per domain | `request.uri.authority` is empty on Jetty, so every request uses `issuerForDomain("")` |
-| Verified-token cache | keyed by token only |
 | Tenant / customer | hard-coded `Example.tenant`; `Customer(isTest = false)` for every id |
 | Caller-supplied gateway headers | target customer/tenant, is-test and toggles are taken from the request without an entitlement check |
 | Error responses | every failure becomes `400` with the raw exception message |
