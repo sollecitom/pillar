@@ -1,5 +1,6 @@
 package sollecitom.libs.pillar.web.api.utils.filters.correlation
 
+import sollecitom.libs.pillar.web.api.utils.INVOCATION_CONTEXT_HEADER_ENCODING
 import sollecitom.libs.pillar.web.api.utils.fromHeaderValue
 import sollecitom.libs.swissknife.core.utils.Generators
 import sollecitom.libs.swissknife.kotlin.failure.policy.catchingFailures
@@ -41,23 +42,26 @@ internal class GatewayInfoContextParsingFilter(private val key: InvocationContex
     private fun refusal(request: Request, cause: Throwable): Response {
 
         logger.info { "Refused the invocation context of a request with method ${request.method} on path '${request.uri.path}': ${cause.description()}" }
-        return Response.acmeFailure(HttpFailure.Refused.invalidInvocationContext(source = InvalidInvocationContext.Source.Header(name = headerNames.invocationContext, maximumOccurrences = 1, encoding = "base64url", contentSchema = INVOCATION_CONTEXT_SCHEMA)))
+        return Response.acmeFailure(HttpFailure.Refused.invalidInvocationContext(source = InvalidInvocationContext.Source.Header(name = headerNames.invocationContext, maximumOccurrences = MAXIMUM_OCCURRENCES, encoding = INVOCATION_CONTEXT_HEADER_ENCODING, contentSchema = INVOCATION_CONTEXT_SCHEMA)))
     }
 
     private fun invocationContext(request: Request, headerNames: HttpHeaderNames.Correlation): InvocationContext<Access>? {
 
         val rawValue = request.rawInvocationContextValue(headerNames) ?: return null
-        return catchingFailures { InvocationContext.fromHeaderValue(rawValue) }.getOrElse { cause -> error("Invalid value for header ${headerNames.invocationContext}, which must be the base64url encoding of an invocation context JSON object. ${cause.description()}") }
+        return catchingFailures { InvocationContext.fromHeaderValue(rawValue) }.getOrElse { cause -> error("Invalid value for header ${headerNames.invocationContext}, which must be the $INVOCATION_CONTEXT_HEADER_ENCODING encoding of an invocation context JSON object. ${cause.description()}") }
     }
 
     private fun Request.rawInvocationContextValue(headerNames: HttpHeaderNames.Correlation): String? {
 
         val invocationContextValues = headerValues(headerNames.invocationContext)
-        check(invocationContextValues.size <= 1) { "Multiple values for header ${headerNames.invocationContext}. At most one is allowed." }
+        check(invocationContextValues.size <= MAXIMUM_OCCURRENCES) { "Too many values for header ${headerNames.invocationContext}. At most $MAXIMUM_OCCURRENCES allowed." }
         return invocationContextValues.singleOrNull().takeUnless { it.isNullOrBlank() }
     }
 
     companion object : Loggable() {
+        // How many times the header may appear, enforced by the parsing and named by the refusal, so the two can't drift.
+        private const val MAXIMUM_OCCURRENCES = 1
+
         // The catalogue's schema for the header's content, so a client knows what it must hold.
         private const val INVOCATION_CONTEXT_SCHEMA = "/json/schemas/acme/common/correlation/context/InvocationContext.json"
     }

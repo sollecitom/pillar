@@ -16,6 +16,7 @@ dependencies {
     api(libs.swissknife.service.readiness.http4k)
     api(libs.swissknife.web.api.domain)
     api(libs.swissknife.web.api.utils)
+    api(projects.webApiDomain)
 
     implementation(libs.http4k.server.jetty)
     implementation(libs.swissknife.kotlin.extensions)

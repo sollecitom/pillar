@@ -14,7 +14,7 @@ import sollecitom.libs.swissknife.web.api.domain.failure.HttpFailure
  */
 val AcmeReason.Companion.samples: Set<AcmeReason>
     get() = setOf(
-        HttpFailure.Refused.invalidInvocationContext(source = InvalidInvocationContext.Source.Header(name = "x-acme-invocation-context", maximumOccurrences = 1, encoding = "base64url", contentSchema = "/json/schemas/acme/common/correlation/context/InvocationContext.json")),
+        HttpFailure.Refused.invalidInvocationContext(source = InvalidInvocationContext.Source.Header(name = "x-acme-invocation-context", maximumOccurrences = 1, encoding = InvalidInvocationContext.Source.Header.Encoding.Base64Url, contentSchema = "/json/schemas/acme/common/correlation/context/InvocationContext.json")),
         HttpFailure.Refused.invalidInvocationContext(source = InvalidInvocationContext.Source.Gateway),
         HttpFailure.Refused.authenticatedAccessRequired,
         HttpFailure.Refused.unauthenticatedAccessRequired,

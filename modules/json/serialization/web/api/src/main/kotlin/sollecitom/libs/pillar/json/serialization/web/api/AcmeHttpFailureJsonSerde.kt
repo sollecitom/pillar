@@ -55,8 +55,9 @@ private object InvalidInvocationContextJsonCodec : HttpReasonJsonCodec<InvalidIn
 
     override fun writeFacts(reason: InvalidInvocationContext, facts: JSONObject) {
         when (val source = reason.source) {
-            is InvalidInvocationContext.Source.Header -> facts.put(SOURCE, HEADER).put(HEADER_NAME, source.name).put(MAXIMUM_OCCURRENCES, source.maximumOccurrences).put(ENCODING, source.encoding).put(CONTENT_SCHEMA, source.contentSchema)
+            is InvalidInvocationContext.Source.Header -> facts.put(SOURCE, HEADER).put(HEADER_NAME, source.name).put(MAXIMUM_OCCURRENCES, source.maximumOccurrences).put(ENCODING, source.encoding.wireName).put(CONTENT_SCHEMA, source.contentSchema)
             InvalidInvocationContext.Source.Gateway -> facts.put(SOURCE, GATEWAY)
+            is InvalidInvocationContext.Source.Unrecognised -> throw IllegalArgumentException("A source the reader didn't know is kept for reading only, and never written: the published schema refuses it")
         }
     }
 
@@ -65,10 +66,20 @@ private object InvalidInvocationContextJsonCodec : HttpReasonJsonCodec<InvalidIn
         source = when (val source = facts.getRequiredString(SOURCE)) {
             HEADER -> {
                 require(facts.opt(MAXIMUM_OCCURRENCES) is Number) { "The maximum occurrences of a header must be a JSON number" }
-                InvalidInvocationContext.Source.Header(name = facts.getRequiredString(HEADER_NAME), maximumOccurrences = facts.getRequiredInt(MAXIMUM_OCCURRENCES), encoding = facts.getRequiredString(ENCODING), contentSchema = facts.getRequiredString(CONTENT_SCHEMA))
+                InvalidInvocationContext.Source.Header(name = facts.getRequiredString(HEADER_NAME), maximumOccurrences = facts.getRequiredInt(MAXIMUM_OCCURRENCES), encoding = facts.getRequiredString(ENCODING).let(::encodingNamed), contentSchema = facts.getRequiredString(CONTENT_SCHEMA))
             }
             GATEWAY -> InvalidInvocationContext.Source.Gateway
-            else -> throw IllegalArgumentException("Unknown invocation context source '$source'")
+            // A source from a newer version keeps the reason readable.
+            else -> InvalidInvocationContext.Source.Unrecognised(source)
         }
     )
+
+    private val InvalidInvocationContext.Source.Header.Encoding.wireName: String
+        get() = when (this) {
+            InvalidInvocationContext.Source.Header.Encoding.Base64Url -> BASE64URL
+        }
+
+    private fun encodingNamed(name: String) = InvalidInvocationContext.Source.Header.Encoding.entries.firstOrNull { it.wireName == name } ?: throw IllegalArgumentException("Unknown header encoding '$name'")
+
+    private const val BASE64URL = "base64url"
 }

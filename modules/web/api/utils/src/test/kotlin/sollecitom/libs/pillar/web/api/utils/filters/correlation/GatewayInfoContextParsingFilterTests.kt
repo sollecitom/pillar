@@ -195,7 +195,7 @@ class GatewayInfoContextParsingFilterTests : Generators by Generators.testProvid
 
 
     // The service's own facts about the header, never what the request held.
-    private val refusal get() = InvalidInvocationContext(source = InvalidInvocationContext.Source.Header(name = headerName, maximumOccurrences = 1, encoding = "base64url", contentSchema = "/json/schemas/acme/common/correlation/context/InvocationContext.json"))
+    private val refusal get() = InvalidInvocationContext(source = InvalidInvocationContext.Source.Header(name = headerName, maximumOccurrences = 1, encoding = InvalidInvocationContext.Source.Header.Encoding.Base64Url, contentSchema = "/json/schemas/acme/common/correlation/context/InvocationContext.json"))
 
     private fun parsingFilter() = InvocationContextFilters.parseInvocationContextFromGatewayHeader(headerNames.correlation)
 }

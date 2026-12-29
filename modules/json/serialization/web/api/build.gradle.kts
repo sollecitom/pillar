@@ -13,4 +13,5 @@ dependencies {
     testImplementation(projects.webApiTestUtils)
     testImplementation(libs.swissknife.web.api.test.utils)
     testImplementation(libs.swissknife.test.utils)
+    testImplementation(libs.swissknife.kotlin.failure.policy)
 }
