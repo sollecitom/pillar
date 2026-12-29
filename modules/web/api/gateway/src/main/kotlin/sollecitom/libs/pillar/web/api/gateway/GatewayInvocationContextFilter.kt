@@ -175,14 +175,14 @@ internal class GatewayInvocationContextFilter(override val headerNames: HttpHead
     // The cause can repeat what the request held, such as a claim or header value, so it goes to the log and the client gets a fixed reason.
     private fun refusal(request: Request, cause: Throwable): Response {
 
-        logger.info { "Refused to build the invocation context of a request with method ${request.method} on path '${request.uri.path}': ${cause.description()}" }
+        logger.info { "Refused to build the invocation context of a request with method ${request.method} on path '${request.uri.path}': ${cause.refusalDescription()}" }
         return Response.plainTextRefusal(Status.BAD_REQUEST, "Invalid invocation context")
     }
 
-    // jose4j's message repeats the token's claims, so a refused token is logged by its error codes alone.
-    private fun Throwable.description(): String = when (this) {
+    // jose4j's message repeats the token's claims, so a refused token is logged by its error codes alone; any other failure by the failure policy's description.
+    private fun Throwable.refusalDescription(): String = when (this) {
         is InvalidJwtException -> "the token was refused with jose4j error codes ${errorDetails.map { it.errorCode }}"
-        else -> message.toString()
+        else -> description()
     }
 
     private class Properties(headerNames: HttpHeaderNames) {
