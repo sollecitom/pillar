@@ -1,6 +1,7 @@
 package sollecitom.libs.pillar.web.api.gateway
 
 import assertk.assertThat
+import assertk.assertions.isEqualTo
 import assertk.assertions.isNotSameInstanceAs
 import assertk.assertions.isSameInstanceAs
 import org.json.JSONObject
@@ -78,6 +79,19 @@ class GatewayTokenVerifierTests {
         val verifiedAgain = verifier.verify(token, "a", now + 10.minutes)
 
         assertThat(verifiedAgain).isNotSameInstanceAs(verified)
+    }
+
+    @Test
+    fun `verifying a token on the caller's clock, before its expiry, while the system clock has passed it`() {
+
+        val now = Clock.System.now() - 3.hours
+        val issuer = issuer("issuer-a")
+        val verifier = GatewayTokenVerifier(100, 10.minutes, newJwtProcessorConfiguration(), { issuer }, { "orders" })
+        val token = issuer.tokenFor(audience = "orders", issuedAt = now)
+
+        val verified = verifier.verify(token, "a", now)
+
+        assertThat(verified.subject).isEqualTo("test")
     }
 
     @Test
