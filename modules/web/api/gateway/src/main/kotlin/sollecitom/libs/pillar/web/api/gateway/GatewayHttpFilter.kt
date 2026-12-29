@@ -3,6 +3,7 @@ package sollecitom.libs.pillar.web.api.gateway
 import sollecitom.libs.pillar.web.api.utils.filters.correlation.addInvocationContextToLoggingStack
 import sollecitom.libs.pillar.web.api.utils.filters.correlation.parseInvocationContextFromGatewayHeader
 import sollecitom.libs.swissknife.core.utils.Generators
+import sollecitom.libs.swissknife.kotlin.extensions.time.toJavaClock
 import sollecitom.libs.swissknife.jwt.domain.JwtParty
 import sollecitom.libs.swissknife.jwt.domain.JwtProcessor
 import sollecitom.libs.swissknife.logger.core.loggable.Loggable
@@ -42,7 +43,7 @@ object GatewayHttpFilter : Loggable() {
                 Response(BAD_REQUEST.description(errorDescription))
             }
         )
-        .then(ServerFilters.MicrometerMetrics.RequestTimer(meterRegistry = meterRegistry, clock = generator.javaClock))
+        .then(ServerFilters.MicrometerMetrics.RequestTimer(meterRegistry = meterRegistry, clock = generator.clock.toJavaClock()))
         .then(DebuggingFilters.PrintRequestAndResponse().inIntelliJOnly())
         .then(GatewayInvocationContextFilter(
             definition.headerNames, GatewayInvocationContextFilter.defaultCacheExpiry, GatewayInvocationContextFilter.defaultCacheMaximumSize,

@@ -31,7 +31,7 @@ class EndpointHttpDrivingAdapter internal constructor(private val endpoints: Set
         api.stop()
     }
 
-    private fun mainHttpApi() = mainHttpApi(endpoints = endpoints, requestedPort = configuration.requestedPort, meterRegistry = meterRegistry)
+    private fun mainHttpApi() = mainHttpApi(endpoints = endpoints, configuration = configuration, meterRegistry = meterRegistry)
 
     companion object : Loggable()
 }

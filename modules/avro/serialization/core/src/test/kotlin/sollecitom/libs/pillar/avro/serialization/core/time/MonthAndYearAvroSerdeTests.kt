@@ -4,18 +4,19 @@ import assertk.assertThat
 import assertk.assertions.hasMessage
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.Month
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.YearMonth
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
+import kotlinx.datetime.todayIn
+import kotlinx.datetime.yearMonth
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS
 import sollecitom.libs.pillar.avro.serialization.test.utils.AcmeAvroSerdeTestSpecification
 import sollecitom.libs.pillar.avro.serialization.test.utils.serializeWithUnknownEnumSymbol
-import sollecitom.libs.swissknife.core.domain.time.monthAndYear
 import sollecitom.libs.swissknife.core.test.utils.testProvider
 import sollecitom.libs.swissknife.core.utils.Generators
-import sollecitom.libs.swissknife.kotlin.extensions.time.localDate
 import sollecitom.libs.swissknife.test.utils.assertions.failedThrowing
 
 @TestInstance(PER_CLASS)
@@ -24,12 +25,14 @@ class MonthAndYearAvroSerdeTests : AcmeAvroSerdeTestSpecification<YearMonth>, Ge
     override val avroSerde = YearMonth.avroSerde
 
     override fun parameterizedArguments() = listOf(
-        "now" to clock.localDate().monthAndYear,
-        "3 years ago" to clock.localDate().minus(3, DateTimeUnit.YEAR).monthAndYear,
-        "in 11 years" to clock.localDate().plus(11, DateTimeUnit.YEAR).monthAndYear,
-        "5 months ago" to clock.localDate().minus(5, DateTimeUnit.MONTH).monthAndYear,
-        "in 41 months" to clock.localDate().plus(41, DateTimeUnit.MONTH).monthAndYear,
+        "now" to today().yearMonth,
+        "3 years ago" to today().minus(3, DateTimeUnit.YEAR).yearMonth,
+        "in 11 years" to today().plus(11, DateTimeUnit.YEAR).yearMonth,
+        "5 months ago" to today().minus(5, DateTimeUnit.MONTH).yearMonth,
+        "in 41 months" to today().plus(41, DateTimeUnit.MONTH).yearMonth,
     )
+
+    private fun today() = clock.todayIn(TimeZone.UTC)
 
     @Test
     fun `an unknown month fails with a clear error`() {

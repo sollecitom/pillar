@@ -14,6 +14,7 @@ import org.http4k.filter.ServerFilters
 import org.http4k.filter.inIntelliJOnly
 import org.http4k.lens.LensFailure
 import sollecitom.libs.swissknife.core.utils.Generators
+import sollecitom.libs.swissknife.kotlin.extensions.time.toJavaClock
 import sollecitom.libs.swissknife.http4k.utils.AddContentLength
 import sollecitom.libs.swissknife.logger.core.loggable.Loggable
 import sollecitom.libs.swissknife.web.api.utils.api.HttpApiDefinition
@@ -35,7 +36,7 @@ object StandardHttpFilter : Loggable() {
                 Response.Companion(Status.Companion.BAD_REQUEST.description(errorDescription))
             }
         )
-        .then(ServerFilters.MicrometerMetrics.RequestTimer(meterRegistry = meterRegistry, clock = generator.javaClock))
+        .then(ServerFilters.MicrometerMetrics.RequestTimer(meterRegistry = meterRegistry, clock = generator.clock.toJavaClock()))
         .then(RequestFilters.GunZip())
         .then(DebuggingFilters.PrintRequestAndResponse().inIntelliJOnly())
         .then(InvocationContextFilters.parseInvocationContextFromGatewayHeader())
