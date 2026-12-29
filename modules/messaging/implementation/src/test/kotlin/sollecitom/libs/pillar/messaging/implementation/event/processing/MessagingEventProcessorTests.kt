@@ -13,7 +13,6 @@ import assertk.assertions.isInstanceOf
 import assertk.assertions.isNull
 import assertk.assertions.prop
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.flow
@@ -102,7 +101,6 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
     }
 
     @Test
-    @OptIn(ExperimentalCoroutinesApi::class)
     fun `a message that fails to process is retried in place until it succeeds, before the next one is processed`() = runTest {
 
         val failing = testEvent1()
@@ -123,7 +121,6 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
     }
 
     @Test
-    @OptIn(ExperimentalCoroutinesApi::class)
     fun `the delay between retries doubles up to a minute`() = runTest {
 
         val message = testEvent1().asReceivedEventSpy()
@@ -140,7 +137,6 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
     }
 
     @Test
-    @OptIn(ExperimentalCoroutinesApi::class)
     fun `retrying a failing message with configured retry delays`() = runTest {
 
         val environment = Environment.from(mapOf(EnvironmentKey.eventProcessingRetryInitialDelay to "100ms", EnvironmentKey.eventProcessingRetryMaximumDelay to "300ms"))
@@ -158,7 +154,6 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
     }
 
     @Test
-    @OptIn(ExperimentalCoroutinesApi::class)
     fun `retrying a failing message with only a long initial retry delay set`() = runTest {
 
         val environment = Environment.from(mapOf(EnvironmentKey.eventProcessingRetryInitialDelay to "2m"))
