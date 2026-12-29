@@ -4,6 +4,7 @@ import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNotSameInstanceAs
 import assertk.assertions.isSameInstanceAs
+import org.jose4j.jwt.consumer.InvalidJwtException
 import org.json.JSONObject
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -48,7 +49,7 @@ class GatewayTokenVerifierTests {
         audience = "billing"
         assertThrows<IllegalArgumentException> { verifier.verify(token, "a", now) }
         audience = "orders"
-        assertThrows<IllegalArgumentException> { verifier.verify(token, "a", now + 2.minutes) }
+        assertThrows<InvalidJwtException> { verifier.verify(token, "a", now + 2.minutes) }
         current = issuer("issuer-a")
         assertThrows<Exception> { verifier.verify(token, "a", now) }
     }
