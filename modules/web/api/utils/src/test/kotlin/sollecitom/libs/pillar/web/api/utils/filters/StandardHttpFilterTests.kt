@@ -3,8 +3,12 @@ package sollecitom.libs.pillar.web.api.utils.filters
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
+import assertk.assertions.isNotNull
+import assertk.assertions.startsWith
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import org.http4k.core.Body
+import org.http4k.core.ContentType
+import org.http4k.core.Method.GET
 import org.http4k.core.Method.POST
 import org.http4k.core.Request
 import org.http4k.core.Response
@@ -12,6 +16,10 @@ import org.http4k.core.Status.Companion.BAD_REQUEST
 import org.http4k.core.Status.Companion.OK
 import org.http4k.core.Status.Companion.REQUEST_ENTITY_TOO_LARGE
 import org.http4k.core.then
+import org.http4k.lens.Invalid
+import org.http4k.lens.LensFailure
+import org.http4k.lens.Meta
+import org.http4k.lens.ParamMeta
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS
@@ -80,6 +88,19 @@ class StandardHttpFilterTests : Generators by Generators.testProvider, HttpApiDe
 
         assertThat(response.status).isEqualTo(OK)
         assertThat(receivedBody?.toList()).isEqualTo(body.toList())
+    }
+
+    @Test
+    fun `a lens failure whose description has a line break is answered 400, with the description in a plain-text body`() {
+
+        val failure = LensFailure(Invalid(Meta(required = true, location = "query", paramMeta = ParamMeta.StringParam, name = "first\nsecond", description = null, metadata = emptyMap())))
+        val handler = StandardHttpFilter.forRequests(SimpleMeterRegistry(), configuration()).then { throw failure }
+
+        val response = handler(Request(GET, "/things"))
+
+        assertThat(response.status).isEqualTo(BAD_REQUEST)
+        assertThat(response.header("Content-Type")).isNotNull().startsWith(ContentType.TEXT_PLAIN.value)
+        assertThat(response.bodyString()).isEqualTo("query 'first\nsecond' must be string")
     }
 
     private fun configuration() = HttpDrivingAdapter.Configuration(requestedPort = RequestedPort.randomAvailable, maximumRequestBodySize = maximumRequestBodySize)
