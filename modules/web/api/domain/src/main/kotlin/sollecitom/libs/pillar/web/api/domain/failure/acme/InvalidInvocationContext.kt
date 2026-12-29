@@ -30,10 +30,18 @@ data class InvalidInvocationContext(val source: Source) : HttpFailure.Refused, A
             override fun toString() = "InvalidInvocationContext.Source.Header(name=${name.withControlCharactersEscaped()}, maximumOccurrences=$maximumOccurrences, encoding=$encoding, contentSchema=${contentSchema.withControlCharactersEscaped()})"
 
             /** How the header's value encodes the JSON object. */
-            enum class Encoding {
+            sealed interface Encoding {
 
                 /** The URL-safe base64 alphabet of RFC 4648 §5, without padding. */
-                Base64Url
+                data object Base64Url : Encoding
+
+                /** An encoding this reader doesn't know, from a newer version, kept by its [name], so the failure keeps its reason. For reading only: the serde refuses to write it. */
+                class Unrecognised(val name: String) : Encoding {
+
+                    override fun equals(other: Any?) = other is Unrecognised && name == other.name
+                    override fun hashCode() = name.hashCode()
+                    override fun toString() = "InvalidInvocationContext.Source.Header.Encoding.Unrecognised(name=${name.withControlCharactersEscaped()})"
+                }
             }
         }
 

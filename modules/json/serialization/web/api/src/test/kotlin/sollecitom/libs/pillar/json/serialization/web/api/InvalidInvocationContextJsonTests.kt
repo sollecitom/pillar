@@ -53,13 +53,23 @@ class InvalidInvocationContextJsonTests {
     }
 
     @Test
-    fun `a header refusal with an encoding the reader doesn't know reads as a refusal kept as sent`() {
+    fun `a header refusal with an encoding the reader doesn't know keeps the reason, and the encoding by name`() {
 
         val json = headerRefusal().put("encoding", "base32")
 
         val failure = serde.deserialize(json)
 
-        assertThat(failure).isInstanceOf<HttpFailure.Refused.Unrecognised>().transform { it.reason }.isEqualTo(InvalidInvocationContext.NAME.value)
+        assertThat(failure).isInstanceOf<InvalidInvocationContext>().transform { it.source }.isInstanceOf<InvalidInvocationContext.Source.Header>().transform { it.encoding }.isEqualTo(InvalidInvocationContext.Source.Header.Encoding.Unrecognised("base32"))
+    }
+
+    @Test
+    fun `an encoding the reader didn't know can't be written, since the published schema refuses it`() {
+
+        val received = InvalidInvocationContext(source = InvalidInvocationContext.Source.Header(name = "x-acme-invocation-context", maximumOccurrences = 1, encoding = InvalidInvocationContext.Source.Header.Encoding.Unrecognised("base32"), contentSchema = "/json/schemas/acme/common/correlation/context/InvocationContext.json"))
+
+        val attempt = catchingFailures { serde.serialize(received) }
+
+        assertThat(attempt).failedThrowing<IllegalArgumentException>()
     }
 
     @Test

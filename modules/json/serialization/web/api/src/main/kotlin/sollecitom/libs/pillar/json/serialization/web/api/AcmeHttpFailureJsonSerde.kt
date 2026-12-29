@@ -77,9 +77,14 @@ private object InvalidInvocationContextJsonCodec : HttpReasonJsonCodec<InvalidIn
     private val InvalidInvocationContext.Source.Header.Encoding.wireName: String
         get() = when (this) {
             InvalidInvocationContext.Source.Header.Encoding.Base64Url -> BASE64URL
+            is InvalidInvocationContext.Source.Header.Encoding.Unrecognised -> throw IllegalArgumentException("An encoding the reader didn't know is kept for reading only, and never written: the published schema refuses it")
         }
 
-    private fun encodingNamed(name: String) = InvalidInvocationContext.Source.Header.Encoding.entries.firstOrNull { it.wireName == name } ?: throw IllegalArgumentException("Unknown header encoding '$name'")
+    // An encoding from a newer version keeps the reason readable.
+    private fun encodingNamed(name: String) = when (name) {
+        BASE64URL -> InvalidInvocationContext.Source.Header.Encoding.Base64Url
+        else -> InvalidInvocationContext.Source.Header.Encoding.Unrecognised(name)
+    }
 
     private const val BASE64URL = "base64url"
 }
