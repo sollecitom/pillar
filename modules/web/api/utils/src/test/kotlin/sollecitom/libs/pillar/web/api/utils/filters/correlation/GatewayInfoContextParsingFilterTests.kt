@@ -2,6 +2,7 @@ package sollecitom.libs.pillar.web.api.utils.filters.correlation
 
 import assertk.assertThat
 import assertk.assertions.contains
+import assertk.assertions.hasSize
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNotNull
 import assertk.assertions.isNull
@@ -24,6 +25,7 @@ import sollecitom.libs.swissknife.correlation.core.test.utils.context.authentica
 import sollecitom.libs.swissknife.web.api.utils.filters.correlation.InvocationContextKeys
 import sollecitom.libs.swissknife.web.api.utils.headers.HttpHeaderNames
 import sollecitom.libs.swissknife.web.api.utils.headers.of
+import sollecitom.libs.swissknife.logger.test.utils.withCapturedLogsOf
 import java.util.Base64
 
 @TestInstance(PER_CLASS)
@@ -107,10 +109,11 @@ class GatewayInfoContextParsingFilterTests : Generators by Generators.testProvid
         val handler = parsingFilter().then { Response(OK) }
         val request = Request(GET, "/").header(headerName, "eyJ0aGluZyI6MX0")
 
-        val response = handler(request)
+        val (response, logs) = withCapturedLogsOf(GatewayInfoContextParsingFilter) { handler(request) }
 
         assertThat(response.status).isEqualTo(BAD_REQUEST)
-        assertThat(response.bodyString()).contains("The invocation context doesn't match its schema")
+        assertThat(response.bodyString()).isEqualTo(refusalReason)
+        assertThat(logs.single().message).contains("The invocation context doesn't match its schema")
     }
 
     @Test
@@ -120,10 +123,11 @@ class GatewayInfoContextParsingFilterTests : Generators by Generators.testProvid
         val json = InvocationContext.authenticated().let(InvocationContext.jsonSerde::serialize).toString() + " and more"
         val request = Request(GET, "/").header(headerName, Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray()))
 
-        val response = handler(request)
+        val (response, logs) = withCapturedLogsOf(GatewayInfoContextParsingFilter) { handler(request) }
 
         assertThat(response.status).isEqualTo(BAD_REQUEST)
-        assertThat(response.bodyString()).contains("not standard JSON")
+        assertThat(response.bodyString()).isEqualTo(refusalReason)
+        assertThat(logs.single().message).contains("not standard JSON")
     }
 
     @Test
@@ -134,11 +138,28 @@ class GatewayInfoContextParsingFilterTests : Generators by Generators.testProvid
         val notUtf8 = json.copyOf(json.size - 1) + byteArrayOf(0xC3.toByte(), '}'.code.toByte())
         val request = Request(GET, "/").header(headerName, Base64.getUrlEncoder().withoutPadding().encodeToString(notUtf8))
 
-        val response = handler(request)
+        val (response, logs) = withCapturedLogsOf(GatewayInfoContextParsingFilter) { handler(request) }
 
         assertThat(response.status).isEqualTo(BAD_REQUEST)
-        assertThat(response.bodyString()).contains("the bytes aren't UTF-8")
+        assertThat(response.bodyString()).isEqualTo(refusalReason)
+        assertThat(logs.single().message).contains("the bytes aren't UTF-8")
     }
+
+    @Test
+    fun `a refusal doesn't repeat what the header held`() {
+
+        val handler = parsingFilter().then { Response(OK) }
+        val json = """{"<script>attacker-chosen</script>": "attacker-chosen value"}"""
+        val request = Request(GET, "/").header(headerName, Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray()))
+
+        val (response, logs) = withCapturedLogsOf(GatewayInfoContextParsingFilter) { handler(request) }
+
+        assertThat(response.status).isEqualTo(BAD_REQUEST)
+        assertThat(response.bodyString()).isEqualTo(refusalReason)
+        assertThat(logs).hasSize(1)
+    }
+
+    private val refusalReason get() = "The $headerName header must appear at most once, as the base64url encoding of a valid invocation context"
 
     private fun parsingFilter() = InvocationContextFilters.parseInvocationContextFromGatewayHeader(headerNames.correlation)
 }

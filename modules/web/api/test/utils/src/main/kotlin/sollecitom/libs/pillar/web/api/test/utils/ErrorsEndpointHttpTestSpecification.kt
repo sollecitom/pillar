@@ -19,6 +19,7 @@ import sollecitom.libs.swissknife.web.api.domain.error.ErrorCode
 import sollecitom.libs.swissknife.web.api.test.utils.EndpointTestSpecification
 import sollecitom.libs.swissknife.web.api.utils.api.DEFAULT_MAXIMUM_REQUEST_BODY_SIZE
 import sollecitom.libs.swissknife.web.api.utils.api.HttpDrivingAdapter
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.util.zip.GZIPOutputStream
@@ -87,6 +88,19 @@ interface ErrorsEndpointHttpTestSpecification : EndpointTestSpecification {
         val json = validRequestPayload().paddedToMoreThan(maximumRequestBodySize)
         val request = Request.Companion(Method.POST, path(path)).body(json).contentType(ContentType.Companion.APPLICATION_JSON).contentLength(json.toByteArray().size).withInvocationContext(validInvocationContext())
         request.ensureCompliantWithOpenApi()
+
+        val response = api(request)
+
+        assertThat(response).compliesWithOpenApiForRequest(request)
+        assertThat(response.status).isEqualTo(Status.Companion.REQUEST_ENTITY_TOO_LARGE)
+    }
+
+    @Test
+    fun `attempting to send a request body over the size limit without declaring its length`() {
+
+        val api = apiWithValidResponse()
+        val json = validRequestPayload().paddedToMoreThan(maximumRequestBodySize).toByteArray()
+        val request = Request.Companion(Method.POST, path(path)).body(Body(ByteArrayInputStream(json))).contentType(ContentType.Companion.APPLICATION_JSON).withInvocationContext(validInvocationContext())
 
         val response = api(request)
 

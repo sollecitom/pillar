@@ -16,6 +16,7 @@ import sollecitom.libs.swissknife.core.domain.text.Name
 import sollecitom.libs.swissknife.core.utils.RandomGenerator
 import sollecitom.libs.swissknife.core.utils.TimeGenerator
 import sollecitom.libs.swissknife.core.utils.UniqueIdGenerator
+import sollecitom.libs.swissknife.logger.core.loggable.Loggable
 import sollecitom.libs.swissknife.correlation.core.domain.access.Access
 import sollecitom.libs.swissknife.correlation.core.domain.access.actor.Actor
 import sollecitom.libs.swissknife.correlation.core.domain.access.actor.Actor.UserAccount
@@ -74,7 +75,7 @@ internal class GatewayInvocationContextFilter(override val headerNames: HttpHead
 
     override fun invoke(next: HttpHandler) = { request: Request ->
 
-        runCatching { invocationContext(request) }.map { invocationContext -> next(request.withoutAuthorization().removeHeader(headerNames.correlation.invocationContext).withInvocationContext(invocationContext)) }.getOrElse { it.asResponse() }
+        runCatching { invocationContext(request) }.map { invocationContext -> next(request.withoutAuthorization().removeHeader(headerNames.correlation.invocationContext).withInvocationContext(invocationContext)) }.getOrElse { cause -> refusal(request, cause) }
     }
 
     private fun Request.withoutAuthorization(): Request = removeHeader("Authorization")
@@ -168,7 +169,12 @@ internal class GatewayInvocationContextFilter(override val headerNames: HttpHead
         return specifiedTargetCustomer?.isTest ?: properties.isTest(request) ?: false
     }
 
-    private fun Throwable.asResponse() = Response.plainTextRefusal(Status.BAD_REQUEST, "Invalid invocation context")
+    // The cause can repeat what the request held, such as a claim or header value, so it goes to the log and the client gets a fixed reason.
+    private fun refusal(request: Request, cause: Throwable): Response {
+
+        logger.info { "Refused to build the invocation context of a request with method ${request.method} on path '${request.uri.path}': ${cause.message}" }
+        return Response.plainTextRefusal(Status.BAD_REQUEST, "Invalid invocation context")
+    }
 
     private class Properties(headerNames: HttpHeaderNames) {
 
@@ -181,7 +187,7 @@ internal class GatewayInvocationContextFilter(override val headerNames: HttpHead
         val toggleValues = Header.toggleValue().multi.defaulted(name = headerNames.gateway.toggles, default = emptyList())
     }
 
-    companion object {
+    companion object : Loggable() {
         const val defaultCacheMaximumSize = 500L
         val defaultCacheExpiry = 30.minutes
     }

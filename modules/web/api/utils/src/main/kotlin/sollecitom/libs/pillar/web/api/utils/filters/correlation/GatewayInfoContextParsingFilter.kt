@@ -2,6 +2,7 @@ package sollecitom.libs.pillar.web.api.utils.filters.correlation
 
 import sollecitom.libs.pillar.web.api.utils.fromHeaderValue
 import sollecitom.libs.swissknife.core.utils.Generators
+import sollecitom.libs.swissknife.logger.core.loggable.Loggable
 import sollecitom.libs.swissknife.correlation.core.domain.access.Access
 import sollecitom.libs.swissknife.correlation.core.domain.context.InvocationContext
 import sollecitom.libs.swissknife.correlation.core.domain.context.forked
@@ -26,7 +27,7 @@ internal class GatewayInfoContextParsingFilter(private val key: InvocationContex
         val attempt = runCatching { invocationContext(request, headerNames)?.forked() }
         when {
             attempt.isSuccess -> request.with(attempt.getOrThrow()).let(next)
-            else -> attempt.exceptionOrNull()!!.asResponse()
+            else -> refusal(request, attempt.exceptionOrNull()!!)
         }
     }
 
@@ -35,7 +36,12 @@ internal class GatewayInfoContextParsingFilter(private val key: InvocationContex
         else -> with(key.mandatory of context, key.optional of context)
     }
 
-    private fun Throwable.asResponse() = Response.plainTextRefusal(Status.BAD_REQUEST, "Error while parsing the invocation context: $message")
+    // The cause can repeat what the header held, such as a key or value the schema refused, so it goes to the log and the client gets a fixed reason.
+    private fun refusal(request: Request, cause: Throwable): Response {
+
+        logger.info { "Refused the invocation context of a request with method ${request.method} on path '${request.uri.path}': ${cause.message}" }
+        return Response.plainTextRefusal(Status.BAD_REQUEST, "The ${headerNames.invocationContext} header must appear at most once, as the base64url encoding of a valid invocation context")
+    }
 
     private fun invocationContext(request: Request, headerNames: HttpHeaderNames.Correlation): InvocationContext<Access>? {
 
@@ -49,4 +55,6 @@ internal class GatewayInfoContextParsingFilter(private val key: InvocationContex
         check(invocationContextValues.size <= 1) { "Multiple values for header ${headerNames.invocationContext}. At most one is allowed." }
         return invocationContextValues.singleOrNull().takeUnless { it.isNullOrBlank() }
     }
+
+    companion object : Loggable()
 }
