@@ -70,8 +70,55 @@ class StandardHttpFilterTests : Generators by Generators.testProvider, HttpApiDe
         val response = handler(request)
 
         assertThat(response.status).isEqualTo(BAD_REQUEST)
-        assertThat(response.bodyString()).isEqualTo("the request body is marked as gzip but isn't")
+        assertThat(response.bodyString()).isEqualTo(NOT_ONE_GZIP_MEMBER)
         assertThat(handlerCalled).isFalse()
+    }
+
+    @Test
+    fun `a gzipped body of many empty members is refused with 400 before the handler reads it`() {
+
+        var handlerCalled = false
+        val handler = StandardHttpFilter.forRequests(SimpleMeterRegistry(), configuration()).then {
+            handlerCalled = true
+            Response(OK)
+        }
+        val emptyMember = ByteArray(0).gzipped()
+        val manyEmptyMembers = ByteArray(emptyMember.size * 20_000) { index -> emptyMember[index % emptyMember.size] }
+
+        val response = handler(Request(POST, "/things").header("Content-Encoding", "gzip").body(Body(ByteBuffer.wrap(manyEmptyMembers))))
+
+        assertThat(response.status).isEqualTo(BAD_REQUEST)
+        assertThat(response.bodyString()).isEqualTo(NOT_ONE_GZIP_MEMBER)
+        assertThat(handlerCalled).isFalse()
+    }
+
+    @Test
+    fun `a gzipped body with content after its member is refused with 400`() {
+
+        var handlerCalled = false
+        val handler = StandardHttpFilter.forRequests(SimpleMeterRegistry(), configuration()).then {
+            handlerCalled = true
+            Response(OK)
+        }
+        val withTrailingContent = "a body".toByteArray().gzipped() + "and more".toByteArray()
+
+        val response = handler(Request(POST, "/things").header("Content-Encoding", "gzip").body(Body(ByteBuffer.wrap(withTrailingContent))))
+
+        assertThat(response.status).isEqualTo(BAD_REQUEST)
+        assertThat(response.bodyString()).isEqualTo(NOT_ONE_GZIP_MEMBER)
+        assertThat(handlerCalled).isFalse()
+    }
+
+    @Test
+    fun `a gzipped body whose checksum doesn't match its content is refused with 400`() {
+
+        val handler = StandardHttpFilter.forRequests(SimpleMeterRegistry(), configuration()).then { Response(OK) }
+        val gzipped = "a body".toByteArray().gzipped()
+        val wrongChecksum = gzipped.copyOf().also { it[it.size - 8] = (it[it.size - 8] + 1).toByte() }
+
+        val response = handler(Request(POST, "/things").header("Content-Encoding", "gzip").body(Body(ByteBuffer.wrap(wrongChecksum))))
+
+        assertThat(response.status).isEqualTo(BAD_REQUEST)
     }
 
     @Test
@@ -108,4 +155,8 @@ class StandardHttpFilterTests : Generators by Generators.testProvider, HttpApiDe
     private fun gzippedRequest(body: ByteArray) = Request(POST, "/things").header("Content-Encoding", "gzip").body(Body(ByteBuffer.wrap(body.gzipped())))
 
     private fun ByteArray.gzipped(): ByteArray = ByteArrayOutputStream().also { output -> GZIPOutputStream(output).use { it.write(this) } }.toByteArray()
+
+    private companion object {
+        const val NOT_ONE_GZIP_MEMBER = "the request body is marked as gzip but isn't one well-formed gzip member"
+    }
 }
