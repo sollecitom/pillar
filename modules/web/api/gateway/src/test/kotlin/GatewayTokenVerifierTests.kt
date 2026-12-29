@@ -15,6 +15,7 @@ import sollecitom.libs.swissknife.jwt.domain.RSA
 import sollecitom.libs.swissknife.jwt.domain.StringOrURI
 import sollecitom.libs.swissknife.jwt.jose4j.issuer.newRSAJwtIssuer
 import sollecitom.libs.swissknife.jwt.jose4j.processor.newJwtProcessorConfiguration
+import sollecitom.libs.swissknife.kotlin.extensions.throwables.catchingFailures
 import sollecitom.libs.swissknife.test.utils.assertions.failedThrowing
 import java.security.KeyPairGenerator
 import kotlin.time.Clock
@@ -100,7 +101,7 @@ class GatewayTokenVerifierTests {
 
         val issuer = issuer("issuer-a")
 
-        val attempt = runCatching { GatewayTokenVerifier(100, (-1).minutes, newJwtProcessorConfiguration(), { issuer }, { "orders" }) }
+        val attempt = catchingFailures { GatewayTokenVerifier(100, (-1).minutes, newJwtProcessorConfiguration(), { issuer }, { "orders" }) }
 
         assertThat(attempt).failedThrowing<IllegalArgumentException>()
     }
