@@ -9,7 +9,6 @@ sollecitom-swissknife = "1.0.103"
 sollecitom-acme-schema-catalogue = "1.0.21"
 # plugins
 sollecitom-gradle-plugins = "1.0.63"
-palantir-git-plugin = "5.2.0"
 
 [libraries]
 sollecitom-gradle-plugins-base = { module = "sollecitom.gradle-plugins:base", version.ref = "sollecitom-gradle-plugins" }
@@ -79,7 +78,6 @@ swissknife-kotlin-extensions = { module = "sollecitom.swissknife:kotlin-extensio
 swissknife-web-client-info-analyzer = { module = "sollecitom.swissknife:web-client-info-analyzer", version.ref = "sollecitom-swissknife" }
 
 [plugins]
-com-palantir-git-version = { id = "com.palantir.git-version", version.ref = "palantir-git-plugin" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 sollecitom-aggregate-test-metrics-conventions = { id = "sollecitom.aggregate-test-metrics-conventions", version.ref = "sollecitom-gradle-plugins" }
 sollecitom-dependency-update-conventions = { id = "sollecitom.dependency-update-conventions", version.ref = "sollecitom-gradle-plugins" }
