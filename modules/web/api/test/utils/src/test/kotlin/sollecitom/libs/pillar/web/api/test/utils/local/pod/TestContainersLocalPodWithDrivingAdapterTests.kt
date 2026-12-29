@@ -1,5 +1,6 @@
 package sollecitom.libs.pillar.web.api.test.utils.local.pod
 
+import sollecitom.libs.swissknife.kotlin.failure.policy.suspendCatchingFailures
 import assertk.assertThat
 import assertk.assertions.isTrue
 import kotlinx.coroutines.test.runTest
@@ -24,7 +25,7 @@ class TestContainersLocalPodWithDrivingAdapterTests {
         val healthy = ContainerStandIn(image = "healthy")
         val pod = LocalPodWithWebDrivingAdapter.testContainers(instances = linkedSetOf(failing, healthy))
 
-        val attempt = runCatching { pod.stop() }
+        val attempt = suspendCatchingFailures { pod.stop() }
 
         assertThat(attempt).failedThrowing<ShutdownFailedException>()
         assertThat(healthy.stopped).isTrue()

@@ -13,4 +13,5 @@ dependencies {
     implementation(projects.jsonSerializationWebApi)
 
     testImplementation(libs.swissknife.test.utils)
+    testImplementation(libs.swissknife.kotlin.failure.policy)
 }

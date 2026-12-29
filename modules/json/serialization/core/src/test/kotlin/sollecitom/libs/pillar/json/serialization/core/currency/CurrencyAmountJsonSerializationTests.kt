@@ -1,5 +1,6 @@
 package sollecitom.libs.pillar.json.serialization.core.currency
 
+import sollecitom.libs.swissknife.kotlin.failure.policy.catchingFailures
 import sollecitom.libs.pillar.json.serialization.test.utils.AcmeJsonSerdeTestSpecification
 import sollecitom.libs.swissknife.core.test.utils.testProvider
 import sollecitom.libs.swissknife.core.utils.Generators
@@ -37,7 +38,7 @@ class CurrencyAmountJsonSerializationTests : AcmeJsonSerdeTestSpecification<Curr
     fun `units that aren't a non-negative integer of at most 100 digits are rejected`(units: String) {
 
         val json = jsonSerde.serialize(0.99.pounds).put("units", units)
-        val result = runCatching { jsonSerde.deserialize(json) }
+        val result = catchingFailures { jsonSerde.deserialize(json) }
 
         assertThat(result).failedThrowing<IllegalArgumentException>().hasMessage("Currency amount units must be a non-negative integer of at most 100 digits, but were '$units'")
     }

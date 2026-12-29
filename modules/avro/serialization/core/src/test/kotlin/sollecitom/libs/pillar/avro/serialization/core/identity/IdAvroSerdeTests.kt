@@ -1,5 +1,6 @@
 package sollecitom.libs.pillar.avro.serialization.core.identity
 
+import sollecitom.libs.swissknife.kotlin.failure.policy.catchingFailures
 import assertk.assertThat
 import assertk.assertions.hasMessage
 import org.junit.jupiter.api.Test
@@ -30,7 +31,7 @@ class IdAvroSerdeTests : AcmeAvroSerdeTestSpecification<Id>, Generators by Gener
     fun `an unknown Id type fails with a clear error`() {
 
         val record = avroSerde.serializeWithUnknownEnumSymbol(newId.ulid.monotonic(), fieldName = "type")
-        val result = runCatching { avroSerde.deserialize(record) }
+        val result = catchingFailures { avroSerde.deserialize(record) }
 
         assertThat(result).failedThrowing<IllegalStateException>().hasMessage("Field 'type' is 'UNKNOWN': the writer used a symbol this reader doesn't know")
     }

@@ -1,5 +1,6 @@
 package sollecitom.libs.pillar.avro.serialization.core.time
 
+import sollecitom.libs.swissknife.kotlin.failure.policy.catchingFailures
 import assertk.assertThat
 import assertk.assertions.hasMessage
 import kotlinx.datetime.DateTimeUnit
@@ -38,7 +39,7 @@ class MonthAndYearAvroSerdeTests : AcmeAvroSerdeTestSpecification<YearMonth>, Ge
     fun `an unknown month fails with a clear error`() {
 
         val record = avroSerde.serializeWithUnknownEnumSymbol(YearMonth(2026, Month.OCTOBER), fieldName = "month")
-        val result = runCatching { avroSerde.deserialize(record) }
+        val result = catchingFailures { avroSerde.deserialize(record) }
 
         assertThat(result).failedThrowing<IllegalStateException>().hasMessage("Field 'month' is 'UNKNOWN': the writer used a symbol this reader doesn't know")
     }

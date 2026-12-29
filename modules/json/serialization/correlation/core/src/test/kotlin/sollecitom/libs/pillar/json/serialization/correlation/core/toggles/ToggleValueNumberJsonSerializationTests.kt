@@ -1,5 +1,6 @@
 package sollecitom.libs.pillar.json.serialization.correlation.core.toggles
 
+import sollecitom.libs.swissknife.kotlin.failure.policy.catchingFailures
 import assertk.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -24,7 +25,7 @@ class ToggleValueNumberJsonSerializationTests : Generators by Generators.testPro
         val valueWrappingTo10 = BigInteger.TWO.pow(64) + BigInteger.TEN
         val json = IntegerToggleValue.jsonSerde.serialize(ToggleValue.integer(value = 10)).put("value", valueWrappingTo10)
 
-        val result = runCatching { IntegerToggleValue.jsonSerde.deserialize(json) }
+        val result = catchingFailures { IntegerToggleValue.jsonSerde.deserialize(json) }
 
         assertThat(result).failedThrowing<IllegalArgumentException>()
     }
@@ -34,7 +35,7 @@ class ToggleValueNumberJsonSerializationTests : Generators by Generators.testPro
 
         val json = IntegerToggleValue.jsonSerde.serialize(ToggleValue.integer(value = 10)).put("value", BigDecimal("10.5"))
 
-        val result = runCatching { IntegerToggleValue.jsonSerde.deserialize(json) }
+        val result = catchingFailures { IntegerToggleValue.jsonSerde.deserialize(json) }
 
         assertThat(result).failedThrowing<IllegalArgumentException>()
     }
@@ -44,7 +45,7 @@ class ToggleValueNumberJsonSerializationTests : Generators by Generators.testPro
 
         val json = DecimalToggleValue.jsonSerde.serialize(ToggleValue.decimal(value = 1.5)).put("value", BigDecimal("1e400"))
 
-        val result = runCatching { DecimalToggleValue.jsonSerde.deserialize(json) }
+        val result = catchingFailures { DecimalToggleValue.jsonSerde.deserialize(json) }
 
         assertThat(result).failedThrowing<IllegalStateException>()
     }
