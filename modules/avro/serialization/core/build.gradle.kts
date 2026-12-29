@@ -17,4 +17,5 @@ dependencies {
     testImplementation(libs.swissknife.avro.schema.catalogue.test.utils)
     testImplementation(libs.swissknife.core.test.utils)
     testImplementation(libs.swissknife.test.utils)
+    testImplementation(libs.swissknife.kotlin.failure.policy)
 }

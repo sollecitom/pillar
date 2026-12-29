@@ -1,5 +1,6 @@
 package sollecitom.libs.pillar.web.api.gateway
 
+import sollecitom.libs.swissknife.kotlin.failure.policy.catchingFailures
 import assertk.assertThat
 import assertk.assertions.isNotSameInstanceAs
 import assertk.assertions.isSameInstanceAs
@@ -85,7 +86,7 @@ class GatewayTokenVerifierTests {
 
         val issuer = issuer("issuer-a")
 
-        val attempt = runCatching { GatewayTokenVerifier(100, (-1).minutes, newJwtProcessorConfiguration(), { issuer }, { "orders" }) }
+        val attempt = catchingFailures { GatewayTokenVerifier(100, (-1).minutes, newJwtProcessorConfiguration(), { issuer }, { "orders" }) }
 
         assertThat(attempt).failedThrowing<IllegalArgumentException>()
     }

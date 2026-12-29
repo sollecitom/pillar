@@ -1,5 +1,6 @@
 package sollecitom.libs.pillar.json.serialization.core.time
 
+import sollecitom.libs.swissknife.kotlin.failure.policy.catchingFailures
 import assertk.assertThat
 import kotlinx.datetime.Month
 import kotlinx.datetime.YearMonth
@@ -26,7 +27,7 @@ class MonthAndYearJsonSerializationTests : AcmeJsonSerdeTestSpecification<YearMo
         val yearWrappingTo2024 = (1L shl 32) + 2024
         val json = jsonSerde.serialize(YearMonth(year = 2024, month = Month.JANUARY)).put("year", yearWrappingTo2024)
 
-        val result = runCatching { jsonSerde.deserialize(json) }
+        val result = catchingFailures { jsonSerde.deserialize(json) }
 
         assertThat(result).failedThrowing<IllegalArgumentException>()
     }

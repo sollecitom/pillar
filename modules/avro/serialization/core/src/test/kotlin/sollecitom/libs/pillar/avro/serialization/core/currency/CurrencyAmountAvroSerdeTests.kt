@@ -1,5 +1,6 @@
 package sollecitom.libs.pillar.avro.serialization.core.currency
 
+import sollecitom.libs.swissknife.kotlin.failure.policy.catchingFailures
 import assertk.assertThat
 import assertk.assertions.hasMessage
 import org.apache.avro.Conversions
@@ -34,7 +35,7 @@ class CurrencyAmountAvroSerdeTests : AcmeAvroSerdeTestSpecification<CurrencyAmou
     fun `negative units on the wire are rejected`() {
 
         val record = avroSerde.serialize(0.99.pounds).apply { put("units", negativeUnits()) }
-        val result = runCatching { avroSerde.deserialize(record) }
+        val result = catchingFailures { avroSerde.deserialize(record) }
 
         assertThat(result).failedThrowing<IllegalArgumentException>().hasMessage("Units cannot be less than zero")
     }
@@ -43,7 +44,7 @@ class CurrencyAmountAvroSerdeTests : AcmeAvroSerdeTestSpecification<CurrencyAmou
     fun `an unknown currency fails with a clear error`() {
 
         val record = avroSerde.serializeWithUnknownEnumSymbol(0.99.pounds, fieldName = "currency")
-        val result = runCatching { avroSerde.deserialize(record) }
+        val result = catchingFailures { avroSerde.deserialize(record) }
 
         assertThat(result).failedThrowing<IllegalStateException>().hasMessage("Field 'currency' is 'UNKNOWN': the writer used a symbol this reader doesn't know")
     }
