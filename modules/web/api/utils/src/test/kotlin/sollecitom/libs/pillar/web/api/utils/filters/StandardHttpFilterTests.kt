@@ -150,6 +150,23 @@ class StandardHttpFilterTests : Generators by Generators.testProvider, HttpApiDe
         assertThat(response.bodyString()).isEqualTo("query 'first\nsecond' must be string")
     }
 
+    @Test
+    fun `a lens failure whose cause's message can't be read is answered 400`() {
+
+        val failure = LensFailure(Invalid(Meta(required = true, location = "query", paramMeta = ParamMeta.StringParam, name = "count", description = null, metadata = emptyMap())), cause = UnreadableMessage())
+        val handler = StandardHttpFilter.forRequests(SimpleMeterRegistry(), configuration()).then { throw failure }
+
+        val response = handler(Request(GET, "/things"))
+
+        assertThat(response.status).isEqualTo(BAD_REQUEST)
+        assertThat(response.bodyString()).isEqualTo("query 'count' must be string")
+    }
+
+    private class UnreadableMessage : RuntimeException() {
+
+        override val message: String get() = error("can't read the message")
+    }
+
     private fun configuration() = HttpDrivingAdapter.Configuration(requestedPort = RequestedPort.randomAvailable, maximumRequestBodySize = maximumRequestBodySize)
 
     private fun gzippedRequest(body: ByteArray) = Request(POST, "/things").header("Content-Encoding", "gzip").body(Body(ByteBuffer.wrap(body.gzipped())))

@@ -26,7 +26,7 @@ class ToggleValueNumberJsonSerializationTests : Generators by Generators.testPro
 
         val result = runCatching { IntegerToggleValue.jsonSerde.deserialize(json) }
 
-        assertThat(result).failedThrowing<ArithmeticException>()
+        assertThat(result).failedThrowing<IllegalArgumentException>()
     }
 
     @Test
@@ -36,7 +36,7 @@ class ToggleValueNumberJsonSerializationTests : Generators by Generators.testPro
 
         val result = runCatching { IntegerToggleValue.jsonSerde.deserialize(json) }
 
-        assertThat(result).failedThrowing<ArithmeticException>()
+        assertThat(result).failedThrowing<IllegalArgumentException>()
     }
 
     @Test

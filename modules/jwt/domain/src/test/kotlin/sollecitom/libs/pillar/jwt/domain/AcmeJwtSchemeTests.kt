@@ -1,13 +1,19 @@
 package sollecitom.libs.pillar.jwt.domain
 
 import assertk.assertThat
+import assertk.assertions.each
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFailure
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
+import sollecitom.libs.swissknife.kotlin.failure.policy.catchingFailures
 import sollecitom.libs.swissknife.jwt.domain.StringOrURI
+import java.math.BigDecimal
 import kotlin.time.Instant
 
 @TestInstance(PER_CLASS)
@@ -191,6 +197,32 @@ class AcmeJwtSchemeTests {
             val parsed = AcmeJwtScheme.parseParametersFromClaims(claims)
 
             assertThat(parsed).isEqualTo(parameters)
+        }
+    }
+
+    @Nested
+    @TestInstance(PER_CLASS)
+    inner class `token expiry` {
+
+        @ParameterizedTest
+        @ValueSource(strings = ["1700003700.5", "92233720368547758070", "1e1000000000"])
+        fun `claims whose expiry isn't a whole number of seconds within range are refused`(expiry: String) {
+
+            val claims = parameters(user = user).asClaims().put("exp", BigDecimal(expiry))
+
+            val attempt = catchingFailures { AcmeJwtScheme.parseParametersFromClaims(claims) }
+
+            assertThat(attempt).isFailure()
+        }
+
+        @Test
+        fun `claims whose expiry isn't a number are refused`() {
+
+            val expiries = listOf<Any>("soon", true)
+
+            val attempts = expiries.map { expiry -> catchingFailures { AcmeJwtScheme.parseParametersFromClaims(parameters(user = user).asClaims().put("exp", expiry)) } }
+
+            assertThat(attempts).each { it.isFailure() }
         }
     }
 

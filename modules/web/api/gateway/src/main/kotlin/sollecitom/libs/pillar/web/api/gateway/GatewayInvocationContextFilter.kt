@@ -1,5 +1,7 @@
 package sollecitom.libs.pillar.web.api.gateway
 
+import sollecitom.libs.swissknife.kotlin.failure.policy.catchingFailures
+import sollecitom.libs.swissknife.kotlin.failure.policy.description
 import org.http4k.core.*
 import org.http4k.lens.Header
 import org.http4k.lens.bearerToken
@@ -75,7 +77,7 @@ internal class GatewayInvocationContextFilter(override val headerNames: HttpHead
 
     override fun invoke(next: HttpHandler) = { request: Request ->
 
-        runCatching { invocationContext(request) }.map { invocationContext -> next(request.withoutAuthorization().removeHeader(headerNames.correlation.invocationContext).withInvocationContext(invocationContext)) }.getOrElse { cause -> refusal(request, cause) }
+        catchingFailures { invocationContext(request) }.map { invocationContext -> next(request.withoutAuthorization().removeHeader(headerNames.correlation.invocationContext).withInvocationContext(invocationContext)) }.getOrElse { cause -> refusal(request, cause) }
     }
 
     private fun Request.withoutAuthorization(): Request = removeHeader("Authorization")
@@ -172,7 +174,7 @@ internal class GatewayInvocationContextFilter(override val headerNames: HttpHead
     // The cause can repeat what the request held, such as a claim or header value, so it goes to the log and the client gets a fixed reason.
     private fun refusal(request: Request, cause: Throwable): Response {
 
-        logger.info { "Refused to build the invocation context of a request with method ${request.method} on path '${request.uri.path}': ${cause.message}" }
+        logger.info { "Refused to build the invocation context of a request with method ${request.method} on path '${request.uri.path}': ${cause.description()}" }
         return Response.plainTextRefusal(Status.BAD_REQUEST, "Invalid invocation context")
     }
 

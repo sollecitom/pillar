@@ -6,6 +6,7 @@ import org.http4k.core.Response
 import org.http4k.core.Status
 import org.http4k.filter.ServerFilters
 import org.http4k.lens.LensFailure
+import sollecitom.libs.swissknife.kotlin.failure.policy.description
 import sollecitom.libs.swissknife.logger.core.loggable.Loggable
 
 /**
@@ -20,7 +21,7 @@ private object LensFailureResponses : Loggable() {
     fun badRequest(request: Request, failure: LensFailure): Response {
 
         val description = failure.failures.joinToString("; ")
-        logger.info { "Validation failure while processing a request with method ${request.method} on path '${request.uri.path}'. The error was: '$description', caused by: ${failure.cause?.message}" }
+        logger.info { "Validation failure while processing a request with method ${request.method} on path '${request.uri.path}'. The error was: '$description', caused by: ${failure.cause?.description() ?: "no cause"}" }
         return Response.plainTextRefusal(Status.BAD_REQUEST, description)
     }
 }

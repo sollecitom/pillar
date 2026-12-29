@@ -13,6 +13,7 @@ dependencies {
     api(projects.webApiUtils)
 
     implementation(libs.caffeine)
+    implementation(libs.swissknife.kotlin.failure.policy)
     implementation(libs.swissknife.lens.correlation.extensions)
     implementation(libs.swissknife.web.client.info.analyzer)
     implementation(libs.swissknife.jwt.jose4j.processor)
