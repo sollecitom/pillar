@@ -33,7 +33,7 @@ internal class GatewayTokenVerifier(
         require(audience.isNotBlank()) { "Missing audience for authority" }
         val key = Key(authority, issuer.id.value, issuer.publicKey, audience, token)
         verified.getIfPresent(key)?.takeIf { it.isUnexpiredAt(now) && it.jwt.isValidAtTime(now) }?.let { return it.jwt }
-        val jwt = newJwtProcessor(issuer, configuration).readAndVerify(token)
+        val jwt = newJwtProcessor(issuer, configuration).readAndVerify(token, time = now)
         require(jwt.isValidAtTime(now) && jwt.audienceIds.any { it.value == audience }) { "Token is invalid for this audience or time" }
         verified.put(key, Verified(jwt, at = now))
         return jwt

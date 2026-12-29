@@ -2,8 +2,10 @@ package sollecitom.libs.pillar.web.api.gateway
 
 import sollecitom.libs.swissknife.kotlin.failure.policy.catchingFailures
 import assertk.assertThat
+import assertk.assertions.isEqualTo
 import assertk.assertions.isNotSameInstanceAs
 import assertk.assertions.isSameInstanceAs
+import org.jose4j.jwt.consumer.InvalidJwtException
 import org.json.JSONObject
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -14,6 +16,7 @@ import sollecitom.libs.swissknife.jwt.domain.RSA
 import sollecitom.libs.swissknife.jwt.domain.StringOrURI
 import sollecitom.libs.swissknife.jwt.jose4j.issuer.newRSAJwtIssuer
 import sollecitom.libs.swissknife.jwt.jose4j.processor.newJwtProcessorConfiguration
+import sollecitom.libs.swissknife.kotlin.extensions.throwables.catchingFailures
 import sollecitom.libs.swissknife.test.utils.assertions.failedThrowing
 import java.security.KeyPairGenerator
 import kotlin.time.Clock
@@ -48,7 +51,7 @@ class GatewayTokenVerifierTests {
         audience = "billing"
         assertThrows<IllegalArgumentException> { verifier.verify(token, "a", now) }
         audience = "orders"
-        assertThrows<IllegalArgumentException> { verifier.verify(token, "a", now + 2.minutes) }
+        assertThrows<InvalidJwtException> { verifier.verify(token, "a", now + 2.minutes) }
         current = issuer("issuer-a")
         assertThrows<Exception> { verifier.verify(token, "a", now) }
     }
@@ -79,6 +82,19 @@ class GatewayTokenVerifierTests {
         val verifiedAgain = verifier.verify(token, "a", now + 10.minutes)
 
         assertThat(verifiedAgain).isNotSameInstanceAs(verified)
+    }
+
+    @Test
+    fun `verifying a token on the caller's clock, before its expiry, while the system clock has passed it`() {
+
+        val now = Clock.System.now() - 3.hours
+        val issuer = issuer("issuer-a")
+        val verifier = GatewayTokenVerifier(100, 10.minutes, newJwtProcessorConfiguration(), { issuer }, { "orders" })
+        val token = issuer.tokenFor(audience = "orders", issuedAt = now)
+
+        val verified = verifier.verify(token, "a", now)
+
+        assertThat(verified.subject).isEqualTo("test")
     }
 
     @Test

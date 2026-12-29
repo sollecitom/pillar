@@ -29,7 +29,7 @@ class AcmeJwtTests : Generators by Generators.testProvider {
         val claims = parameters.asClaims()
 
         val jwt = issuer.issueJwt(claims)
-        val parsedJwt = processor.readAndVerify(jwt)
+        val parsedJwt = processor.readAndVerify(jwt, time = now())
         val parsedParameters = AcmeJwtScheme.parseParametersFromClaims(parsedJwt.claimsAsJson)
 
         assertThat(parsedParameters).isEqualTo(parameters)

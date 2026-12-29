@@ -21,4 +21,5 @@ dependencies {
 
     testImplementation(libs.swissknife.test.utils)
     testImplementation(libs.swissknife.jwt.jose4j.issuer)
+    testImplementation(libs.swissknife.logger.test.utils)
 }

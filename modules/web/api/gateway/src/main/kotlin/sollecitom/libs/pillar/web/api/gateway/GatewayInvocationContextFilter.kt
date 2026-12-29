@@ -2,6 +2,7 @@ package sollecitom.libs.pillar.web.api.gateway
 
 import sollecitom.libs.swissknife.kotlin.failure.policy.catchingFailures
 import sollecitom.libs.swissknife.kotlin.failure.policy.description
+import org.jose4j.jwt.consumer.InvalidJwtException
 import org.http4k.core.*
 import org.http4k.lens.Header
 import org.http4k.lens.bearerToken
@@ -176,6 +177,12 @@ internal class GatewayInvocationContextFilter(override val headerNames: HttpHead
 
         logger.info { "Refused to build the invocation context of a request with method ${request.method} on path '${request.uri.path}': ${cause.description()}" }
         return Response.plainTextRefusal(Status.BAD_REQUEST, "Invalid invocation context")
+    }
+
+    // jose4j's message repeats the token's claims, so a refused token is logged by its error codes alone.
+    private fun Throwable.description(): String = when (this) {
+        is InvalidJwtException -> "the token was refused with jose4j error codes ${errorDetails.map { it.errorCode }}"
+        else -> message.toString()
     }
 
     private class Properties(headerNames: HttpHeaderNames) {
