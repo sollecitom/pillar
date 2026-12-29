@@ -22,14 +22,20 @@ import sollecitom.libs.swissknife.openapi.validation.request.validator.Validatio
 import sollecitom.libs.pillar.web.api.domain.failure.acme.authenticatedAccessRequired
 import sollecitom.libs.swissknife.web.api.domain.failure.HttpFailure
 import sollecitom.libs.swissknife.web.api.domain.failure.http.InvalidRequest
+import sollecitom.libs.swissknife.web.api.domain.failure.http.RequestBodyTooLarge
+import sollecitom.libs.swissknife.web.api.domain.failure.http.requestBodyTimedOut
 import sollecitom.libs.swissknife.web.api.domain.failure.http.requestBodyTooLarge
+import sollecitom.libs.swissknife.web.api.domain.failure.http.serverFailed
 import sollecitom.libs.swissknife.web.api.domain.failure.http.unsupportedMediaType
 import sollecitom.libs.swissknife.web.api.test.utils.EndpointTestSpecification
 import sollecitom.libs.swissknife.web.api.utils.api.DEFAULT_MAXIMUM_REQUEST_BODY_SIZE
 import sollecitom.libs.swissknife.web.api.utils.api.HttpDrivingAdapter
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
 import java.nio.ByteBuffer
+import java.util.concurrent.TimeoutException
 import java.util.zip.GZIPOutputStream
 
 interface ErrorsEndpointHttpTestSpecification : EndpointTestSpecification {
@@ -38,6 +44,9 @@ interface ErrorsEndpointHttpTestSpecification : EndpointTestSpecification {
     val unsupportedContentType: ContentType get() = ContentType.Companion.TEXT_PLAIN
     fun validRequestPayload(): JSONObject
     fun apiWithValidResponse(): HttpDrivingAdapter
+
+    /** An adapter whose application fails while handling every request, by throwing. */
+    fun apiFailingWhileHandling(): HttpDrivingAdapter
     fun validInvocationContext(): InvocationContext<*>
     fun invalidInvocationContext(): InvocationContext<*>
 
@@ -103,7 +112,7 @@ interface ErrorsEndpointHttpTestSpecification : EndpointTestSpecification {
         val response = api(request)
 
         assertThat(response).compliesWithOpenApiForRequest(request)
-        assertThat(response).isFailure(HttpFailure.Refused.requestBodyTooLarge(maximumSizeInBytes = maximumRequestBodySize))
+        assertThat(response).isFailure(HttpFailure.Refused.requestBodyTooLarge(maximumSizeInBytes = maximumRequestBodySize, measured = RequestBodyTooLarge.Measured.AsSent))
     }
 
     @Test
@@ -116,7 +125,7 @@ interface ErrorsEndpointHttpTestSpecification : EndpointTestSpecification {
         val response = api(request)
 
         assertThat(response).compliesWithOpenApiForRequest(request)
-        assertThat(response).isFailure(HttpFailure.Refused.requestBodyTooLarge(maximumSizeInBytes = maximumRequestBodySize))
+        assertThat(response).isFailure(HttpFailure.Refused.requestBodyTooLarge(maximumSizeInBytes = maximumRequestBodySize, measured = RequestBodyTooLarge.Measured.AsSent))
     }
 
     @Test
@@ -129,7 +138,32 @@ interface ErrorsEndpointHttpTestSpecification : EndpointTestSpecification {
         val response = api(request)
 
         assertThat(response).compliesWithOpenApiForRequest(request)
-        assertThat(response).isFailure(HttpFailure.Refused.requestBodyTooLarge(maximumSizeInBytes = maximumRequestBodySize))
+        assertThat(response).isFailure(HttpFailure.Refused.requestBodyTooLarge(maximumSizeInBytes = maximumRequestBodySize, measured = RequestBodyTooLarge.Measured.Decompressed))
+    }
+
+    @Test
+    fun `attempting to send a request body that stops arriving`() {
+
+        val api = apiWithValidResponse()
+        val request = Request.Companion(Method.POST, path(path)).body(Body(StalledInputStream())).contentType(ContentType.Companion.APPLICATION_JSON).withInvocationContext(validInvocationContext())
+
+        val response = api(request)
+
+        assertThat(response).compliesWithOpenApiForRequest(request)
+        assertThat(response).isFailure(HttpFailure.Refused.requestBodyTimedOut)
+    }
+
+    @Test
+    fun `an application failing while it handles a request`() {
+
+        val api = apiFailingWhileHandling()
+        val request = Request.Companion(Method.POST, path(path)).body(validRequestPayload()).withInvocationContext(validInvocationContext())
+        request.ensureCompliantWithOpenApi()
+
+        val response = api(request)
+
+        assertThat(response).compliesWithOpenApiForRequest(request)
+        assertThat(response).isFailure(HttpFailure.Failed.serverFailed)
     }
 
     @Test
@@ -153,3 +187,9 @@ interface ErrorsEndpointHttpTestSpecification : EndpointTestSpecification {
 private fun JSONObject.paddedToMoreThan(size: Long): String = toString().let { json -> " ".repeat(Math.toIntExact(size + 1 - json.length).coerceAtLeast(1)) + json }
 
 private fun ByteArray.gzipped(): ByteArray = ByteArrayOutputStream().also { output -> GZIPOutputStream(output).use { it.write(this) } }.toByteArray()
+
+// A body whose sender stopped sending: reading it fails as a read that timed out does.
+private class StalledInputStream : InputStream() {
+
+    override fun read(): Int = throw IOException("idle", TimeoutException("idle timeout expired"))
+}

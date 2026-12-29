@@ -7,6 +7,7 @@ import org.http4k.core.Request
 import org.http4k.core.Response
 import sollecitom.libs.pillar.web.api.utils.acmeFailure
 import sollecitom.libs.swissknife.web.api.domain.failure.HttpFailure
+import sollecitom.libs.swissknife.web.api.domain.failure.http.RequestBodyTooLarge
 import sollecitom.libs.swissknife.web.api.domain.failure.http.requestBodyNotGzip
 import sollecitom.libs.swissknife.web.api.domain.failure.http.requestBodyTooLarge
 import java.io.ByteArrayOutputStream
@@ -30,7 +31,7 @@ internal class GunZipWithinLimit(private val maximumSize: Long) : Filter {
         } else {
             when (val decompression = request.body.stream.use { it.readBytes() }.gunzipped()) {
                 is Decompression.WithinLimit -> next(request.body(decompression.body))
-                Decompression.OverLimit -> Response.acmeFailure(HttpFailure.Refused.requestBodyTooLarge(maximumSizeInBytes = maximumSize))
+                Decompression.OverLimit -> Response.acmeFailure(HttpFailure.Refused.requestBodyTooLarge(maximumSizeInBytes = maximumSize, measured = RequestBodyTooLarge.Measured.Decompressed))
                 Decompression.NotOneGzipMember -> Response.acmeFailure(HttpFailure.Refused.requestBodyNotGzip)
             }
         }

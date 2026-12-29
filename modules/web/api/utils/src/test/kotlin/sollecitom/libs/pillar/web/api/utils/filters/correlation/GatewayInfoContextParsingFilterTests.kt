@@ -118,7 +118,7 @@ class GatewayInfoContextParsingFilterTests : Generators by Generators.testProvid
         val (response, logs) = withCapturedLogsOf(GatewayInfoContextParsingFilter) { handler(request) }
 
         assertThat(response.status).isEqualTo(BAD_REQUEST)
-        assertThat(response.receivedFailure(HttpFailure.acmeJsonSerde).failure).isEqualTo(InvalidInvocationContext)
+        assertThat(response.receivedFailure(HttpFailure.acmeJsonSerde).failure).isEqualTo(refusal)
         assertThat(logs.single().message).contains("The invocation context doesn't match its schema")
     }
 
@@ -132,7 +132,7 @@ class GatewayInfoContextParsingFilterTests : Generators by Generators.testProvid
         val (response, logs) = withCapturedLogsOf(GatewayInfoContextParsingFilter) { handler(request) }
 
         assertThat(response.status).isEqualTo(BAD_REQUEST)
-        assertThat(response.receivedFailure(HttpFailure.acmeJsonSerde).failure).isEqualTo(InvalidInvocationContext)
+        assertThat(response.receivedFailure(HttpFailure.acmeJsonSerde).failure).isEqualTo(refusal)
         assertThat(logs.single().message).contains("not standard JSON")
     }
 
@@ -147,7 +147,7 @@ class GatewayInfoContextParsingFilterTests : Generators by Generators.testProvid
         val (response, logs) = withCapturedLogsOf(GatewayInfoContextParsingFilter) { handler(request) }
 
         assertThat(response.status).isEqualTo(BAD_REQUEST)
-        assertThat(response.receivedFailure(HttpFailure.acmeJsonSerde).failure).isEqualTo(InvalidInvocationContext)
+        assertThat(response.receivedFailure(HttpFailure.acmeJsonSerde).failure).isEqualTo(refusal)
         assertThat(logs.single().message).contains("the bytes aren't UTF-8")
     }
 
@@ -161,7 +161,7 @@ class GatewayInfoContextParsingFilterTests : Generators by Generators.testProvid
         val (response, logs) = withCapturedLogsOf(GatewayInfoContextParsingFilter) { handler(request) }
 
         assertThat(response.status).isEqualTo(BAD_REQUEST)
-        assertThat(response.receivedFailure(HttpFailure.acmeJsonSerde).failure).isEqualTo(InvalidInvocationContext)
+        assertThat(response.receivedFailure(HttpFailure.acmeJsonSerde).failure).isEqualTo(refusal)
         assertThat(response.bodyString()).doesNotContain("attacker-chosen")
         assertThat(logs).hasSize(1)
     }
@@ -193,6 +193,9 @@ class GatewayInfoContextParsingFilterTests : Generators by Generators.testProvid
     // A header holding [depth] objects, each the only value of the one around it.
     private fun nestedObjects(depth: Int): String = ("{\"a\":".repeat(depth - 1) + "{}" + "}".repeat(depth - 1)).toByteArray().let(Base64.getUrlEncoder().withoutPadding()::encodeToString)
 
+
+    // The service's own facts about the header, never what the request held.
+    private val refusal get() = InvalidInvocationContext(source = InvalidInvocationContext.Source.Header(name = headerName, maximumOccurrences = 1, encoding = "base64url", contentSchema = "/json/schemas/acme/common/correlation/context/InvocationContext.json"))
 
     private fun parsingFilter() = InvocationContextFilters.parseInvocationContextFromGatewayHeader(headerNames.correlation)
 }

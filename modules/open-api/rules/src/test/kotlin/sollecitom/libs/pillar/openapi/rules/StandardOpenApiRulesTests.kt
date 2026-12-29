@@ -18,6 +18,7 @@ import sollecitom.libs.swissknife.openapi.builder.requestBody
 import sollecitom.libs.swissknife.openapi.builder.responses
 import sollecitom.libs.swissknife.openapi.checking.checker.model.OpenApiFields
 import sollecitom.libs.swissknife.openapi.checking.checker.model.ParameterLocation
+import sollecitom.libs.swissknife.openapi.checking.checker.rules.ExamplesSchemaComplianceRule
 import sollecitom.libs.swissknife.openapi.checking.checker.rules.MandatoryInfoFieldsRule
 import sollecitom.libs.swissknife.openapi.checking.checker.rules.MandatoryRequestBodyExampleRule
 import sollecitom.libs.swissknife.openapi.checking.checker.rules.MandatoryResponseBodyExampleRule
@@ -496,6 +497,50 @@ private class StandardOpenApiRulesTests : OpenApiTestSpecification {
 
             assertThat(result).isNotCompliantWithOnlyViolation<MandatoryResponseBodyExampleRule.Violation, OpenAPI> { violation ->
                 assertThat(violation.responsesWithoutAMandatoryExample).isEqualTo(mapOf("200" to setOf("application/json")))
+            }
+        }
+
+        @Test
+        fun `a failure response example that doesn't comply with its schema is refused`() {
+
+            val api = apiWithAFailureResponseExample(example = mapOf("reason" to "http.request-body-too-large"))
+
+            val result = api.checkAgainstRules(AcmeOpenApiRules)
+
+            assertThat(result).isNotCompliantWithOnlyViolation<ExamplesSchemaComplianceRule.IncompatibleJsonSchemaViolation, OpenAPI> { violation ->
+                assertThat(violation.location).isEqualTo(ExamplesSchemaComplianceRule.Location.ResponseBody("413"))
+            }
+        }
+
+        @Test
+        fun `a failure response example that complies with its schema is accepted`() {
+
+            val api = apiWithAFailureResponseExample(example = "http.request-body-too-large")
+
+            val result = api.checkAgainstRules(AcmeOpenApiRules)
+
+            assertThat(result).isCompliant()
+        }
+
+        private fun apiWithAFailureResponseExample(example: Any) = openApi {
+            path(validPath) {
+                post {
+                    withValidFields()
+                    setValidRequestBody()
+                    responses {
+                        status(413) {
+                            description = "Some failure description."
+                            content {
+                                mediaTypes {
+                                    add("application/problem+json") {
+                                        schema = StringSchema()
+                                        this.example = example
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 

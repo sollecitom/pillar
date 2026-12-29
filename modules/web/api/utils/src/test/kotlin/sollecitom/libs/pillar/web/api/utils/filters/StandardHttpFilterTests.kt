@@ -64,7 +64,7 @@ class StandardHttpFilterTests : Generators by Generators.testProvider, HttpApiDe
         val response = handler(gzippedRequest(body))
 
         assertThat(response.status).isEqualTo(REQUEST_ENTITY_TOO_LARGE)
-        assertThat(response.failure).isEqualTo(RequestBodyTooLarge(maximumSizeInBytes = maximumRequestBodySize))
+        assertThat(response.failure).isEqualTo(RequestBodyTooLarge(maximumSizeInBytes = maximumRequestBodySize, measured = RequestBodyTooLarge.Measured.Decompressed))
         assertThat(handlerCalled).isFalse()
     }
 

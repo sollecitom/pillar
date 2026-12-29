@@ -11,6 +11,7 @@ import org.http4k.lens.locale
 import sollecitom.libs.pillar.acme.business.domain.Example
 import sollecitom.libs.pillar.jwt.domain.AcmeJwtScheme
 import sollecitom.libs.pillar.web.api.utils.api.withInvocationContext
+import sollecitom.libs.pillar.web.api.domain.failure.acme.InvalidInvocationContext
 import sollecitom.libs.pillar.web.api.domain.failure.acme.invalidInvocationContext
 import sollecitom.libs.pillar.web.api.utils.acmeFailure
 import sollecitom.libs.swissknife.web.api.domain.failure.HttpFailure
@@ -178,7 +179,7 @@ internal class GatewayInvocationContextFilter(override val headerNames: HttpHead
     private fun refusal(request: Request, cause: Throwable): Response {
 
         logger.info { "Refused to build the invocation context of a request with method ${request.method} on path '${request.uri.path}': ${cause.refusalDescription()}" }
-        return Response.acmeFailure(HttpFailure.Refused.invalidInvocationContext)
+        return Response.acmeFailure(HttpFailure.Refused.invalidInvocationContext(source = InvalidInvocationContext.Source.Gateway))
     }
 
     // jose4j's message repeats the token's claims, so a refused token is logged by its error codes alone; any other failure by the failure policy's description.

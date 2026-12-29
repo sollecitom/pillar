@@ -11,6 +11,7 @@ import sollecitom.libs.swissknife.correlation.core.domain.context.forked
 import sollecitom.libs.swissknife.web.api.utils.api.HttpApiDefinition
 import sollecitom.libs.swissknife.web.api.utils.headers.HttpHeaderNames
 import org.http4k.core.*
+import sollecitom.libs.pillar.web.api.domain.failure.acme.InvalidInvocationContext
 import sollecitom.libs.pillar.web.api.domain.failure.acme.invalidInvocationContext
 import sollecitom.libs.pillar.web.api.utils.acmeFailure
 import sollecitom.libs.swissknife.web.api.domain.failure.HttpFailure
@@ -36,11 +37,11 @@ internal class GatewayInfoContextParsingFilter(private val key: InvocationContex
         else -> with(key.mandatory of context, key.optional of context)
     }
 
-    // The cause can repeat what the header held, such as a key or value the schema refused, so it goes to the log and the client gets the reason alone.
+    // The cause can repeat what the header held, such as a key or value the schema refused, so it goes to the log and the client gets the reason and the header's requirements, all the service's own.
     private fun refusal(request: Request, cause: Throwable): Response {
 
         logger.info { "Refused the invocation context of a request with method ${request.method} on path '${request.uri.path}': ${cause.description()}" }
-        return Response.acmeFailure(HttpFailure.Refused.invalidInvocationContext)
+        return Response.acmeFailure(HttpFailure.Refused.invalidInvocationContext(source = InvalidInvocationContext.Source.Header(name = headerNames.invocationContext, maximumOccurrences = 1, encoding = "base64url", contentSchema = INVOCATION_CONTEXT_SCHEMA)))
     }
 
     private fun invocationContext(request: Request, headerNames: HttpHeaderNames.Correlation): InvocationContext<Access>? {
@@ -56,5 +57,8 @@ internal class GatewayInfoContextParsingFilter(private val key: InvocationContex
         return invocationContextValues.singleOrNull().takeUnless { it.isNullOrBlank() }
     }
 
-    companion object : Loggable()
+    companion object : Loggable() {
+        // The catalogue's schema for the header's content, so a client knows what it must hold.
+        private const val INVOCATION_CONTEXT_SCHEMA = "/json/schemas/acme/common/correlation/context/InvocationContext.json"
+    }
 }

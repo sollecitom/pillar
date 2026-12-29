@@ -9,4 +9,4 @@ import sollecitom.libs.swissknife.web.api.utils.failure
  * The response answering [failure], one of swissknife's transport reasons or Acme's own: its status, `application/problem+json`, and its code, reason, effect and facts as the body.
  * The body never holds what the request held, which can repeat what the client sent: a refusal logs that instead.
  */
-fun Response.Companion.acmeFailure(failure: HttpFailure.Declared): Response = Response.failure(failure, HttpFailure.acmeJsonSerde)
+fun <FAILURE> Response.Companion.acmeFailure(failure: FAILURE): Response where FAILURE : HttpFailure, FAILURE : HttpFailure.Declared = Response.failure(failure, HttpFailure.acmeJsonSerde)
