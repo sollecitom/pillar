@@ -9,6 +9,7 @@ import sollecitom.libs.swissknife.jwt.jose4j.processor.newJwtProcessor
 import java.security.PublicKey
 import kotlin.time.Duration
 import kotlin.time.Instant
+import kotlin.time.toJavaDuration
 
 internal class GatewayTokenVerifier(
     maximumSize: Long,
@@ -20,10 +21,10 @@ internal class GatewayTokenVerifier(
 
     private data class Key(val authority: String, val issuer: String, val publicKey: PublicKey, val audience: String, val token: String)
 
-    // Stamped with the caller's time, so an entry expires on the caller's clock rather than the system's.
+    // Stamped with the caller's time, so an entry expires on the caller's clock as well as on the system's, whichever comes first.
     private class Verified(val jwt: JWT, val at: Instant)
 
-    private val verified = Caffeine.newBuilder().maximumSize(maximumSize).build<Key, Verified>()
+    private val verified = Caffeine.newBuilder().maximumSize(maximumSize).expireAfterWrite(expiry.toJavaDuration()).build<Key, Verified>()
 
     fun verify(token: String, authority: String, now: Instant): JWT {
 

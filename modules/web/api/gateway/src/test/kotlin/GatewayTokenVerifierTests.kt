@@ -13,6 +13,7 @@ import sollecitom.libs.swissknife.jwt.domain.RSA
 import sollecitom.libs.swissknife.jwt.domain.StringOrURI
 import sollecitom.libs.swissknife.jwt.jose4j.issuer.newRSAJwtIssuer
 import sollecitom.libs.swissknife.jwt.jose4j.processor.newJwtProcessorConfiguration
+import sollecitom.libs.swissknife.test.utils.assertions.failedThrowing
 import java.security.KeyPairGenerator
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
@@ -77,6 +78,16 @@ class GatewayTokenVerifierTests {
         val verifiedAgain = verifier.verify(token, "a", now + 10.minutes)
 
         assertThat(verifiedAgain).isNotSameInstanceAs(verified)
+    }
+
+    @Test
+    fun `attempting to create a verifier with a negative cache expiry`() {
+
+        val issuer = issuer("issuer-a")
+
+        val attempt = runCatching { GatewayTokenVerifier(100, (-1).minutes, newJwtProcessorConfiguration(), { issuer }, { "orders" }) }
+
+        assertThat(attempt).failedThrowing<IllegalArgumentException>()
     }
 
     private fun JwtIssuer.tokenFor(audience: String, issuedAt: Instant) = issueJwt(JSONObject().put("iss", id.value).put("sub", "test").put("aud", audience).put("iat", issuedAt.epochSeconds).put("exp", (issuedAt + 1.hours).epochSeconds))
