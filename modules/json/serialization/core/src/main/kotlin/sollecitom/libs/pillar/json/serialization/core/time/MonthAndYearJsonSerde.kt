@@ -3,6 +3,7 @@ package sollecitom.libs.pillar.json.serialization.core.time
 import kotlinx.datetime.Month
 import kotlinx.datetime.YearMonth
 import org.json.JSONObject
+import sollecitom.libs.swissknife.json.utils.getRequiredInt
 import sollecitom.libs.swissknife.json.utils.jsonSchemaAt
 import sollecitom.libs.swissknife.json.utils.serde.JsonSerde
 
@@ -17,7 +18,7 @@ private object MonthAndYearJsonSerde : JsonSerde.SchemaAware<YearMonth> {
     }
 
     override fun deserialize(value: JSONObject) = with(value) {
-        val year = getInt(Fields.YEAR)
+        val year = getRequiredInt(Fields.YEAR)
         val month = getString(Fields.MONTH).let(Month::valueOf)
         YearMonth(year = year, month = month)
     }

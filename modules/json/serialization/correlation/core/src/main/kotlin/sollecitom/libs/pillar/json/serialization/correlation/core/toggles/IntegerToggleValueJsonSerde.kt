@@ -3,6 +3,7 @@ package sollecitom.libs.pillar.json.serialization.correlation.core.toggles
 import sollecitom.libs.pillar.json.serialization.core.identity.jsonSerde
 import sollecitom.libs.swissknife.core.domain.identity.Id
 import sollecitom.libs.swissknife.correlation.core.domain.toggles.IntegerToggleValue
+import sollecitom.libs.swissknife.json.utils.getRequiredLong
 import sollecitom.libs.swissknife.json.utils.getRequiredString
 import sollecitom.libs.swissknife.json.utils.jsonSchemaAt
 import sollecitom.libs.swissknife.json.utils.serde.JsonSerde
@@ -27,7 +28,7 @@ internal object IntegerToggleValueJsonSerde : JsonSerde.SchemaAware<IntegerToggl
         val type = getRequiredString(Fields.TYPE)
         check(type == TYPE_VALUE) { "Invalid type '$type'. Must be '${TYPE_VALUE}'" }
         val id = getValue(Fields.ID, Id.jsonSerde)
-        val integerValue = getLong(Fields.VALUE)
+        val integerValue = getRequiredLong(Fields.VALUE)
         IntegerToggleValue(id = id, value = integerValue)
     }
 

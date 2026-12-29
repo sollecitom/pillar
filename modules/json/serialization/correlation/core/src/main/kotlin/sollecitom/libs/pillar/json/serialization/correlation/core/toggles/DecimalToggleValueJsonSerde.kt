@@ -28,6 +28,7 @@ internal object DecimalToggleValueJsonSerde : JsonSerde.SchemaAware<DecimalToggl
         check(type == TYPE_VALUE) { "Invalid type '$type'. Must be '${TYPE_VALUE}'" }
         val id = getValue(Fields.ID, Id.jsonSerde)
         val decimalValue = getDouble(Fields.VALUE)
+        check(decimalValue.isFinite()) { "Field '${Fields.VALUE}' is beyond the range of a double" }
         DecimalToggleValue(id = id, value = decimalValue)
     }
 
