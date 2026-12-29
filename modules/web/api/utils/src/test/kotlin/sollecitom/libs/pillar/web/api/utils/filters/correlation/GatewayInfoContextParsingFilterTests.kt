@@ -20,6 +20,7 @@ import sollecitom.libs.pillar.web.api.utils.toHeaderValue
 import sollecitom.libs.pillar.web.api.utils.withInvocationContext
 import sollecitom.libs.swissknife.core.test.utils.testProvider
 import sollecitom.libs.swissknife.core.utils.Generators
+import sollecitom.libs.swissknife.json.parsing.JsonParsing
 import sollecitom.libs.swissknife.correlation.core.domain.context.InvocationContext
 import sollecitom.libs.swissknife.correlation.core.test.utils.context.authenticated
 import sollecitom.libs.swissknife.web.api.utils.filters.correlation.InvocationContextKeys
@@ -158,6 +159,33 @@ class GatewayInfoContextParsingFilterTests : Generators by Generators.testProvid
         assertThat(response.bodyString()).isEqualTo(refusalReason)
         assertThat(logs).hasSize(1)
     }
+
+    @Test
+    fun `an invocation context nested as deep as the JSON check allows is refused by its schema`() {
+
+        val handler = parsingFilter().then { Response(OK) }
+        val request = Request(GET, "/").header(headerName, nestedObjects(depth = JsonParsing.MAX_NESTING_DEPTH))
+
+        val (response, logs) = withCapturedLogsOf(GatewayInfoContextParsingFilter) { handler(request) }
+
+        assertThat(response.status).isEqualTo(BAD_REQUEST)
+        assertThat(logs.single().message).contains("The invocation context doesn't match its schema")
+    }
+
+    @Test
+    fun `an invocation context nested deeper than the JSON check allows is refused by it`() {
+
+        val handler = parsingFilter().then { Response(OK) }
+        val request = Request(GET, "/").header(headerName, nestedObjects(depth = JsonParsing.MAX_NESTING_DEPTH + 1))
+
+        val (response, logs) = withCapturedLogsOf(GatewayInfoContextParsingFilter) { handler(request) }
+
+        assertThat(response.status).isEqualTo(BAD_REQUEST)
+        assertThat(logs.single().message).contains("not standard JSON")
+    }
+
+    // A header holding [depth] objects, each the only value of the one around it.
+    private fun nestedObjects(depth: Int): String = ("{\"a\":".repeat(depth - 1) + "{}" + "}".repeat(depth - 1)).toByteArray().let(Base64.getUrlEncoder().withoutPadding()::encodeToString)
 
     private val refusalReason get() = "The $headerName header must appear at most once, as the base64url encoding of a valid invocation context"
 

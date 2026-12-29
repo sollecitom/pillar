@@ -2,6 +2,8 @@ package sollecitom.libs.pillar.web.api.utils.filters.correlation
 
 import sollecitom.libs.pillar.web.api.utils.fromHeaderValue
 import sollecitom.libs.swissknife.core.utils.Generators
+import sollecitom.libs.swissknife.kotlin.failure.policy.catchingFailures
+import sollecitom.libs.swissknife.kotlin.failure.policy.description
 import sollecitom.libs.swissknife.logger.core.loggable.Loggable
 import sollecitom.libs.swissknife.correlation.core.domain.access.Access
 import sollecitom.libs.swissknife.correlation.core.domain.context.InvocationContext
@@ -24,11 +26,7 @@ internal class GatewayInfoContextParsingFilter(private val key: InvocationContex
 
     override fun invoke(next: HttpHandler) = { request: Request ->
 
-        val attempt = runCatching { invocationContext(request, headerNames)?.forked() }
-        when {
-            attempt.isSuccess -> request.with(attempt.getOrThrow()).let(next)
-            else -> refusal(request, attempt.exceptionOrNull()!!)
-        }
+        catchingFailures { invocationContext(request, headerNames)?.forked() }.fold(onSuccess = { context -> request.with(context).let(next) }, onFailure = { cause -> refusal(request, cause) })
     }
 
     private fun Request.with(context: InvocationContext<*>?): Request = when (context) {
@@ -39,14 +37,14 @@ internal class GatewayInfoContextParsingFilter(private val key: InvocationContex
     // The cause can repeat what the header held, such as a key or value the schema refused, so it goes to the log and the client gets a fixed reason.
     private fun refusal(request: Request, cause: Throwable): Response {
 
-        logger.info { "Refused the invocation context of a request with method ${request.method} on path '${request.uri.path}': ${cause.message}" }
+        logger.info { "Refused the invocation context of a request with method ${request.method} on path '${request.uri.path}': ${cause.description()}" }
         return Response.plainTextRefusal(Status.BAD_REQUEST, "The ${headerNames.invocationContext} header must appear at most once, as the base64url encoding of a valid invocation context")
     }
 
     private fun invocationContext(request: Request, headerNames: HttpHeaderNames.Correlation): InvocationContext<Access>? {
 
         val rawValue = request.rawInvocationContextValue(headerNames) ?: return null
-        return runCatching { InvocationContext.fromHeaderValue(rawValue) }.getOrElse { cause -> error("Invalid value for header ${headerNames.invocationContext}, which must be the base64url encoding of an invocation context JSON object. ${cause.message}") }
+        return catchingFailures { InvocationContext.fromHeaderValue(rawValue) }.getOrElse { cause -> error("Invalid value for header ${headerNames.invocationContext}, which must be the base64url encoding of an invocation context JSON object. ${cause.description()}") }
     }
 
     private fun Request.rawInvocationContextValue(headerNames: HttpHeaderNames.Correlation): String? {

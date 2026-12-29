@@ -5,7 +5,7 @@ http4k = "6.61.0.0"
 caffeine = "3.3.1"
 test-containers = "2.0.5"
 micrometer = "1.18.1"
-sollecitom-swissknife = "1.0.103"
+sollecitom-swissknife = "1.0.105"
 sollecitom-acme-schema-catalogue = "1.0.21"
 # plugins
 sollecitom-gradle-plugins = "1.0.64"
@@ -75,6 +75,7 @@ swissknife-pulsar-json-serialization = { module = "sollecitom.swissknife:pulsar-
 swissknife-pulsar-messaging-adapter = { module = "sollecitom.swissknife:pulsar-messaging-adapter", version.ref = "sollecitom-swissknife" }
 swissknife-logging-standard-slf4j-configuration = { module = "sollecitom.swissknife:logging-standard-slf4j-configuration", version.ref = "sollecitom-swissknife" }
 swissknife-kotlin-extensions = { module = "sollecitom.swissknife:kotlin-extensions", version.ref = "sollecitom-swissknife" }
+swissknife-kotlin-failure-policy = { module = "sollecitom.swissknife:kotlin-failure-policy", version.ref = "sollecitom-swissknife" }
 swissknife-web-client-info-analyzer = { module = "sollecitom.swissknife:web-client-info-analyzer", version.ref = "sollecitom-swissknife" }
 
 [plugins]

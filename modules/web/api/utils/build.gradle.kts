@@ -19,6 +19,7 @@ dependencies {
 
     implementation(libs.http4k.server.jetty)
     implementation(libs.swissknife.kotlin.extensions)
+    implementation(libs.swissknife.kotlin.failure.policy)
     implementation(projects.jsonSerializationWebApi)
 
     testImplementation(libs.swissknife.web.api.test.utils)
