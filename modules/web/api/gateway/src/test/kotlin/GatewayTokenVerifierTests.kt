@@ -16,7 +16,7 @@ import sollecitom.libs.swissknife.jwt.domain.RSA
 import sollecitom.libs.swissknife.jwt.domain.StringOrURI
 import sollecitom.libs.swissknife.jwt.jose4j.issuer.newRSAJwtIssuer
 import sollecitom.libs.swissknife.jwt.jose4j.processor.newJwtProcessorConfiguration
-import sollecitom.libs.swissknife.kotlin.extensions.throwables.catchingFailures
+import sollecitom.libs.swissknife.kotlin.failure.policy.catchingFailures
 import sollecitom.libs.swissknife.test.utils.assertions.failedThrowing
 import java.security.KeyPairGenerator
 import kotlin.time.Clock
