@@ -1,6 +1,7 @@
 package sollecitom.libs.pillar.jwt.domain
 
 import assertk.assertThat
+import assertk.assertions.each
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFailure
@@ -212,6 +213,16 @@ class AcmeJwtSchemeTests {
             val attempt = catchingFailures { AcmeJwtScheme.parseParametersFromClaims(claims) }
 
             assertThat(attempt).isFailure()
+        }
+
+        @Test
+        fun `claims whose expiry isn't a number are refused`() {
+
+            val expiries = listOf<Any>("soon", true)
+
+            val attempts = expiries.map { expiry -> catchingFailures { AcmeJwtScheme.parseParametersFromClaims(parameters(user = user).asClaims().put("exp", expiry)) } }
+
+            assertThat(attempts).each { it.isFailure() }
         }
     }
 
