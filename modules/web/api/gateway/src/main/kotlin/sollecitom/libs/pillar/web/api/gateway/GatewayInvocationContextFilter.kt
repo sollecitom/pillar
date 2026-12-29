@@ -8,6 +8,7 @@ import org.http4k.lens.locale
 import sollecitom.libs.pillar.acme.business.domain.Example
 import sollecitom.libs.pillar.jwt.domain.AcmeJwtScheme
 import sollecitom.libs.pillar.web.api.utils.api.withInvocationContext
+import sollecitom.libs.pillar.web.api.utils.filters.plainTextRefusal
 import sollecitom.libs.swissknife.core.domain.identity.Id
 import sollecitom.libs.swissknife.core.domain.identity.factory.invoke
 import sollecitom.libs.swissknife.core.domain.identity.fromString
@@ -167,7 +168,7 @@ internal class GatewayInvocationContextFilter(override val headerNames: HttpHead
         return specifiedTargetCustomer?.isTest ?: properties.isTest(request) ?: false
     }
 
-    private fun Throwable.asResponse() = Response(Status.BAD_REQUEST.description("Invalid invocation context"))
+    private fun Throwable.asResponse() = Response.plainTextRefusal(Status.BAD_REQUEST, "Invalid invocation context")
 
     private class Properties(headerNames: HttpHeaderNames) {
 

@@ -8,6 +8,7 @@ import sollecitom.libs.swissknife.correlation.core.domain.context.forked
 import sollecitom.libs.swissknife.web.api.utils.api.HttpApiDefinition
 import sollecitom.libs.swissknife.web.api.utils.headers.HttpHeaderNames
 import org.http4k.core.*
+import sollecitom.libs.pillar.web.api.utils.filters.plainTextRefusal
 import sollecitom.libs.swissknife.web.api.utils.filters.correlation.InvocationContextKeys
 
 /** Creates a filter that parses the invocation context from a gateway-forwarded header and forks it for the current invocation. */
@@ -34,7 +35,7 @@ internal class GatewayInfoContextParsingFilter(private val key: InvocationContex
         else -> with(key.mandatory of context, key.optional of context)
     }
 
-    private fun Throwable.asResponse() = Response(Status.BAD_REQUEST.description("Error while parsing the invocation context: ${message?.replace(whitespace, " ")}"))
+    private fun Throwable.asResponse() = Response.plainTextRefusal(Status.BAD_REQUEST, "Error while parsing the invocation context: $message")
 
     private fun invocationContext(request: Request, headerNames: HttpHeaderNames.Correlation): InvocationContext<Access>? {
 
@@ -47,9 +48,5 @@ internal class GatewayInfoContextParsingFilter(private val key: InvocationContex
         val invocationContextValues = headerValues(headerNames.invocationContext)
         check(invocationContextValues.size <= 1) { "Multiple values for header ${headerNames.invocationContext}. At most one is allowed." }
         return invocationContextValues.singleOrNull().takeUnless { it.isNullOrBlank() }
-    }
-
-    private companion object {
-        val whitespace = Regex("\\s+")
     }
 }

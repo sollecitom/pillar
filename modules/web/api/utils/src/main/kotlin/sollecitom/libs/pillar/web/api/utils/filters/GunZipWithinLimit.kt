@@ -1,13 +1,11 @@
 package sollecitom.libs.pillar.web.api.utils.filters
 
 import org.http4k.core.Body
-import org.http4k.core.ContentType
 import org.http4k.core.Filter
 import org.http4k.core.HttpHandler
 import org.http4k.core.Request
 import org.http4k.core.Response
 import org.http4k.core.Status
-import sollecitom.libs.swissknife.http4k.utils.contentType
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.util.zip.GZIPInputStream
@@ -28,8 +26,8 @@ internal class GunZipWithinLimit(private val maximumSize: Long) : Filter {
         } else {
             when (val decompression = request.decompressedBody()) {
                 is Decompression.WithinLimit -> next(request.body(decompression.body))
-                Decompression.OverLimit -> plainTextRefusal(Status.REQUEST_ENTITY_TOO_LARGE, "the decompressed request body is over the limit of $maximumSize bytes")
-                Decompression.NotGzip -> plainTextRefusal(Status.BAD_REQUEST, "the request body is marked as gzip but isn't")
+                Decompression.OverLimit -> Response.plainTextRefusal(Status.REQUEST_ENTITY_TOO_LARGE, "the decompressed request body is over the limit of $maximumSize bytes")
+                Decompression.NotGzip -> Response.plainTextRefusal(Status.BAD_REQUEST, "the request body is marked as gzip but isn't")
             }
         }
     }
@@ -45,8 +43,6 @@ internal class GunZipWithinLimit(private val maximumSize: Long) : Filter {
         }
         return if (bytes.size > maximumSize) Decompression.OverLimit else Decompression.WithinLimit(Body(ByteBuffer.wrap(bytes)))
     }
-
-    private fun plainTextRefusal(status: Status, reason: String) = Response(status).contentType(ContentType.TEXT_PLAIN).body(reason)
 
     private sealed interface Decompression {
 

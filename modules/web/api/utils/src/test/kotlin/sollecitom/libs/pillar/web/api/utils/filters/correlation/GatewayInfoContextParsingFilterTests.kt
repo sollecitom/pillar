@@ -110,7 +110,7 @@ class GatewayInfoContextParsingFilterTests : Generators by Generators.testProvid
         val response = handler(request)
 
         assertThat(response.status).isEqualTo(BAD_REQUEST)
-        assertThat(response.status.description).contains("The invocation context doesn't match its schema")
+        assertThat(response.bodyString()).contains("The invocation context doesn't match its schema")
     }
 
     @Test
@@ -123,7 +123,7 @@ class GatewayInfoContextParsingFilterTests : Generators by Generators.testProvid
         val response = handler(request)
 
         assertThat(response.status).isEqualTo(BAD_REQUEST)
-        assertThat(response.status.description).contains("not standard JSON")
+        assertThat(response.bodyString()).contains("not standard JSON")
     }
 
     @Test
@@ -137,7 +137,7 @@ class GatewayInfoContextParsingFilterTests : Generators by Generators.testProvid
         val response = handler(request)
 
         assertThat(response.status).isEqualTo(BAD_REQUEST)
-        assertThat(response.status.description).contains("the bytes aren't UTF-8")
+        assertThat(response.bodyString()).contains("the bytes aren't UTF-8")
     }
 
     private fun parsingFilter() = InvocationContextFilters.parseInvocationContextFromGatewayHeader(headerNames.correlation)
