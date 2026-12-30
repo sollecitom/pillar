@@ -516,10 +516,11 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
         val ACCEPTED_DELAYS = "at least ${durationsInWholeMilliseconds.start} and at most ${durationsInWholeMilliseconds.endInclusive}"
     }
 
-    // kotlinx.coroutines' stack-trace recovery, on in tests (under -ea) and off in production, may hand on a copy of an error made across a coroutine boundary, with the original as its cause.
+    // kotlinx.coroutines' stack-trace recovery, on in tests (under -ea) and off in production, may hand on a copy of an error made across a coroutine boundary, of the original's own
+    // class and with the original as its cause; a wrapper of another class carrying the original isn't such a copy.
     private fun Assert<Throwable>.isTheOriginalOrARecoveredCopyOf(original: Throwable) = given { actual ->
-        if (actual === original || actual.cause === original) return@given
-        expected("the original ${show(original)}, or a copy whose cause is it, but was ${show(actual)}")
+        if (actual === original || (actual.javaClass == original.javaClass && actual.cause === original)) return@given
+        expected("the original ${show(original)}, or a copy of its class whose cause is it, but was ${show(actual)}")
     }
 
     private val failingTheTest: (Throwable) -> Unit = { error -> throw AssertionError("The processor halted unexpectedly", error) }
