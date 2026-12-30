@@ -7,6 +7,7 @@ import org.apache.avro.generic.GenericRecord
 import sollecitom.libs.pillar.messaging.conventions.AcmeMessagePropertyNames
 import sollecitom.libs.swissknife.avro.serialization.utils.AvroSerde
 import sollecitom.libs.swissknife.core.domain.identity.Id
+import sollecitom.libs.swissknife.core.domain.identity.factory.invoke
 import sollecitom.libs.swissknife.core.domain.text.Name
 import sollecitom.libs.swissknife.core.domain.versioning.IntVersion
 import sollecitom.libs.swissknife.core.utils.Generators

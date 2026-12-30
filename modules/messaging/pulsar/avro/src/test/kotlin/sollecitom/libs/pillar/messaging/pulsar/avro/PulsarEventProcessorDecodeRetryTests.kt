@@ -20,7 +20,6 @@ import sollecitom.libs.pillar.messaging.domain.event.processing.byType
 import sollecitom.libs.pillar.messaging.implementation.event.processing.withMessages
 import sollecitom.libs.swissknife.configuration.domain.Environment
 import sollecitom.libs.swissknife.core.domain.identity.InstanceInfo
-import sollecitom.libs.swissknife.core.domain.identity.factory.invoke
 import sollecitom.libs.swissknife.core.domain.text.Name
 import sollecitom.libs.swissknife.core.test.utils.testProvider
 import sollecitom.libs.swissknife.core.utils.Generators
