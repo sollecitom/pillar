@@ -19,23 +19,24 @@ internal interface BoundedRecursivePatternsTestSpecification {
     val rules: ComplianceRuleSet<JsonSchema>
 
     @Test
-    fun `a pattern repeating a group without bound needs a bounded maxLength`() {
+    fun `a pattern repeating a group is refused, whatever maxLength says`() {
 
         val propertyName = "host"
-        val schema = withProperty(propertyName, """{"type": "string", "pattern": "^([a-z]+\\.)+[a-z]+${'$'}"}""")
+        val schema = withProperty(propertyName, """{"type": "string", "maxLength": 100, "pattern": "^([a-z]+\\.)+[a-z]+${'$'}"}""")
 
         val result = schema.checkAgainstRules(rules)
 
         assertThat(result).isNotCompliantWithOnlyViolation<BoundedRecursivePatternRule.Violation, JsonSchema> { violation ->
 
-            assertThat(violation.path).isEqualTo(listOf(propertyName))
+            assertThat(violation.path).isEqualTo(listOf("properties", propertyName))
+            assertThat(violation.refusal).isEqualTo(BoundedRecursivePatternRule.Refusal.GROUP)
         }
     }
 
     @Test
-    fun `a pattern repeating a group without bound, with a maxLength within the maximum`() {
+    fun `an anchored pattern repeating a character class is accepted`() {
 
-        val schema = withProperty("host", """{"type": "string", "maxLength": ${BoundedRecursivePatternRule.MAXIMUM_LENGTH}, "pattern": "^([a-z]+\\.)+[a-z]+${'$'}"}""")
+        val schema = withProperty("host", """{"type": "string", "pattern": "^[a-z0-9.-]+${'$'}"}""")
 
         val result = schema.checkAgainstRules(rules)
 
