@@ -11,13 +11,16 @@ import sollecitom.libs.swissknife.pulsar.json.utils.newMessageConsumer
 import sollecitom.libs.swissknife.pulsar.json.utils.newMessageProducer
 import sollecitom.libs.swissknife.pulsar.messaging.adapter.PulsarStreamConsumerOptions
 import sollecitom.libs.swissknife.pulsar.messaging.adapter.ReadinessAwareMessageConsumer
+import sollecitom.libs.swissknife.pulsar.messaging.adapter.configuration.defaultConsumerCustomization
+import sollecitom.libs.swissknife.pulsar.messaging.adapter.configuration.defaultProducerCustomization
 
 /**
  * An ordered consumer of [topicAndSerde]'s events, named for [instanceInfo] and subscribed as its group: ordered per segment, at least once, and acknowledging a message
  * acknowledges every message received before it from the topic. [options] are usually `eventConsumerOptions(environment)` (`messaging-pulsar-conventions`). Add it to the
- * service's readiness checks: it fails readiness only for what no retry fixes.
+ * service's readiness checks: it fails readiness only for what no retry fixes. Without [customize] it takes swissknife's consumer defaults (a new subscription starts from the
+ * earliest message); a customizer replaces them, so start it from `defaultConsumerCustomization()` to keep them.
  */
-fun <EVENT : Event> PulsarClient.newMessageConsumer(topicAndSerde: TopicAndJsonSerde<EVENT>, instanceInfo: InstanceInfo, options: PulsarStreamConsumerOptions, customize: StreamConsumerBuilder<String>.() -> StreamConsumerBuilder<String> = { this }): ReadinessAwareMessageConsumer<EVENT> = newMessageConsumer(topicAndSerde.serde, topicAndSerde.topic, instanceInfo, options, customize)
+fun <EVENT : Event> PulsarClient.newMessageConsumer(topicAndSerde: TopicAndJsonSerde<EVENT>, instanceInfo: InstanceInfo, options: PulsarStreamConsumerOptions, customize: StreamConsumerBuilder<String>.() -> StreamConsumerBuilder<String> = { defaultConsumerCustomization() }): ReadinessAwareMessageConsumer<EVENT> = newMessageConsumer(topicAndSerde.serde, topicAndSerde.topic, instanceInfo, options, customize)
 
-/** A producer of [topicAndSerde]'s events, named for [instanceInfo]. */
-fun <EVENT : Event> PulsarClient.newMessageProducer(topicAndSerde: TopicAndJsonSerde<EVENT>, instanceInfo: InstanceInfo, customize: ProducerBuilder<EVENT>.() -> ProducerBuilder<EVENT> = { this }): MessageProducer<EVENT> = newMessageProducer(topicAndSerde.serde, topicAndSerde.topic, instanceInfo, customize)
+/** A producer of [topicAndSerde]'s events, named for [instanceInfo]. Without [customize] it takes swissknife's producer defaults (no batching, no chunking, ZLIB); a customizer replaces them, so start it from `defaultProducerCustomization()` to keep them. */
+fun <EVENT : Event> PulsarClient.newMessageProducer(topicAndSerde: TopicAndJsonSerde<EVENT>, instanceInfo: InstanceInfo, customize: ProducerBuilder<EVENT>.() -> ProducerBuilder<EVENT> = { defaultProducerCustomization() }): MessageProducer<EVENT> = newMessageProducer(topicAndSerde.serde, topicAndSerde.topic, instanceInfo, customize)

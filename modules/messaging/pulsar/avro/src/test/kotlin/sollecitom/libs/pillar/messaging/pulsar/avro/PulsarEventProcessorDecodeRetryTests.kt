@@ -9,34 +9,22 @@ import eu.rekawek.toxiproxy.model.ToxicDirection
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
-import org.apache.avro.Schema
-import org.apache.avro.SchemaBuilder
-import org.apache.avro.generic.GenericData
-import org.apache.avro.generic.GenericRecord
 import org.apache.pulsar.client.api.v5.PulsarClient
 import org.apache.pulsar.client.api.v5.config.SubscriptionInitialPosition
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS
 import sollecitom.libs.pillar.messaging.avro.TopicAndSerde
-import sollecitom.libs.pillar.messaging.conventions.AcmeMessagePropertyNames
 import sollecitom.libs.pillar.messaging.domain.event.processing.EventHandler
 import sollecitom.libs.pillar.messaging.domain.event.processing.byType
 import sollecitom.libs.pillar.messaging.implementation.event.processing.withMessages
-import sollecitom.libs.swissknife.avro.serialization.utils.AvroSerde
 import sollecitom.libs.swissknife.configuration.domain.Environment
-import sollecitom.libs.swissknife.core.domain.identity.Id
 import sollecitom.libs.swissknife.core.domain.identity.InstanceInfo
 import sollecitom.libs.swissknife.core.domain.identity.factory.invoke
 import sollecitom.libs.swissknife.core.domain.text.Name
-import sollecitom.libs.swissknife.core.domain.versioning.IntVersion
 import sollecitom.libs.swissknife.core.test.utils.testProvider
 import sollecitom.libs.swissknife.core.utils.Generators
-import sollecitom.libs.swissknife.ddd.domain.Event
 import sollecitom.libs.swissknife.ddd.domain.EventProcessor
-import sollecitom.libs.swissknife.ddd.domain.Happening
-import sollecitom.libs.swissknife.ddd.test.utils.create
-import sollecitom.libs.swissknife.messaging.domain.event.converter.EventMessageConverterTemplate
 import sollecitom.libs.swissknife.messaging.domain.event.processing.EventProcessingResult
 import sollecitom.libs.swissknife.messaging.domain.event.processing.ProcessEvent
 import sollecitom.libs.swissknife.messaging.domain.message.consumer.messages
@@ -57,7 +45,6 @@ import java.util.Collections
 import java.util.UUID
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.Instant
 
 /*
  * A writer schema that can't be fetched now is retried in place, through the event processor as a service runs it: the event is processed once the broker is back, and nothing
@@ -102,7 +89,7 @@ class PulsarEventProcessorDecodeRetryTests : Generators by Generators.testProvid
         val instance = InstanceInfo(nodeName = Name(newName()), groupName = Name(newName()))
         val consumer = client.newMessageConsumer(topicAndSerde, instance, options = PulsarStreamConsumerOptions(decodeRetry = DecodeRetry(initialDelay = 200.milliseconds, maximumDelay = 1.seconds))) { subscriptionInitialPosition(SubscriptionInitialPosition.EARLIEST) }
         consumer.start()
-        val event = paint("red")
+        val event = newPaint("red")
         admin.dispatching(topic, instance.groupName) { client.newMessageProducer(topicAndSerde, instance).also { producer -> producer.produce(topicAndSerde.toOutboundMessage(event)); producer.stop() } }
         val processed = Collections.synchronizedList(mutableListOf<String>())
         val halted = CompletableDeferred<Throwable>()
@@ -126,32 +113,7 @@ class PulsarEventProcessorDecodeRetryTests : Generators by Generators.testProvid
         assertThat(halted.isCompleted).isFalse()
     }
 
-    private fun paint(colour: String) = Paint(id = newId(), timestamp = clock.now(), context = Event.Context.create(), colour = colour)
-
     private fun newName() = UUID.randomUUID().toString()
-
-    private class Paint(override val id: Id, override val timestamp: Instant, override val context: Event.Context, val colour: String) : Event {
-
-        override val type: Happening.Type get() = TYPE
-
-        companion object {
-            val TYPE = Happening.Type(name = Name("paint"), version = IntVersion(1))
-        }
-    }
-
-    /* Writes the colour only, and reads it back into a new event: enough to see which event was processed. */
-    private class PaintSerde(private val generators: Generators) : AvroSerde<Paint> {
-
-        override val schema: Schema = SchemaBuilder.record("Paint").namespace("sollecitom.pillar.test").fields().requiredString("colour").endRecord()
-
-        override fun serialize(value: Paint): GenericRecord = GenericData.Record(schema).apply { put("colour", value.colour) }
-
-        override fun deserialize(value: GenericRecord): Paint = with(generators) { Paint(id = newId(), timestamp = clock.now(), context = Event.Context.create(), colour = value.get("colour").toString()) }
-    }
-
-    private object PaintConverter : EventMessageConverterTemplate<Paint>(AcmeMessagePropertyNames) {
-        override fun key(event: Paint) = event.colour
-    }
 
     private companion object {
         const val OPERATION_TIMEOUT = "pulsar.operation.timeout"
