@@ -22,7 +22,7 @@ import sollecitom.libs.swissknife.messaging.domain.event.utils.eventType
 import sollecitom.libs.swissknife.messaging.domain.message.ReceivedMessage
 import sollecitom.libs.swissknife.messaging.domain.message.connector.MessageConnector
 import sollecitom.libs.swissknife.messaging.domain.message.properties.MessagePropertyNames
-import sollecitom.libs.swissknife.messaging.domain.text.OutsideText
+import sollecitom.libs.swissknife.core.domain.text.OutsideText
 import sollecitom.libs.swissknife.kotlin.failure.policy.suspendCatchingFailures
 
 private class MessagingEventProcessor<in EVENT : Event>(
@@ -52,8 +52,8 @@ private class MessagingEventProcessor<in EVENT : Event>(
     }
 
     private suspend fun ReceivedMessage<EVENT>.consume() {
-        retryingInPlace { process() }
-        retryingInPlace { acknowledge() }
+        retryingInPlace(Step.Processing) { process() }
+        retryingInPlace(Step.Acknowledgement) { acknowledge() }
     }
 
     // A missing or unreadable event type, a version this service doesn't handle yet, or a value that can't be read is code not yet deployed, so it's retried in place like a
@@ -61,7 +61,7 @@ private class MessagingEventProcessor<in EVENT : Event>(
     private suspend fun ReceivedMessage<EVENT>.process() {
         val declared = with(propertyNames) { eventType() }
         if (declared.name !in handledNames) return
-        check(declared in handler.handledTypes) { "Unsupported event type ${declared.stringValue}" }
+        check(declared in handler.handledTypes) { "Unsupported event type ${OutsideText.forLogs(declared.stringValue)}" }
         check(value.type == declared) { "Event type does not match its message header" }
         processWithForkedContext { handler(it) }
     }
@@ -71,23 +71,32 @@ private class MessagingEventProcessor<in EVENT : Event>(
     private val ReceivedMessage<EVENT>.loggedEventType get() = properties[propertyNames.forEvents.type]?.let(OutsideText::forLogs)
 
     // Each attempt runs under the failure policy, so a fatal failure (running out of memory or stack, a class that can't link) is rethrown and reaches onFatalFailure from
-    // every path, mapping the value, the handler and the acknowledgement alike; everything else is retried in place, and shows in the message's source while it is.
-    private suspend fun ReceivedMessage<EVENT>.retryingInPlace(action: suspend () -> Unit) {
+    // every path, mapping the value, the handler and the acknowledgement alike; everything else is retried in place, and shows in the message's source while it is. Retrying
+    // ends however it ends (success, a fatal failure, the processor stopping), and the source hears of it, so no stale retry is left showing.
+    private suspend fun ReceivedMessage<EVENT>.retryingInPlace(step: Step, action: suspend () -> Unit) {
 
         var retryDelay = retry.initialDelay
-        var attempt = 1
-        while (true) {
-            val failure = suspendCatchingFailures { action() }.exceptionOrNull()
-            if (failure == null) {
-                if (attempt > 1) processingEnded()
-                return
+        var failures = 0
+        try {
+            while (true) {
+                val failure = suspendCatchingFailures { action() }.exceptionOrNull() ?: return
+                failures++
+                logger.error(error = failure) { "Failed to ${step.verb} message with ID ${id.stringRepresentation}, key $loggedKey, and event type $loggedEventType. Retrying it in $retryDelay" }
+                when (step) {
+                    Step.Processing -> processingFailed(failure, failures, retryDelay)
+                    Step.Acknowledgement -> acknowledgementFailed(failure, failures, retryDelay)
+                }
+                delay(retryDelay)
+                retryDelay = retry.delayAfter(retryDelay)
             }
-            logger.error(error = failure) { "Failed to process message with ID ${id.stringRepresentation}, key $loggedKey, and event type $loggedEventType. Retrying it in $retryDelay" }
-            processingFailed(failure, attempt, retryDelay)
-            delay(retryDelay)
-            retryDelay = retry.delayAfter(retryDelay)
-            attempt++
+        } finally {
+            if (failures > 0) processingEnded()
         }
+    }
+
+    private enum class Step(val verb: String) {
+        Processing("process"),
+        Acknowledgement("acknowledge"),
     }
 
     override suspend fun start() {

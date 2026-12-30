@@ -8,7 +8,9 @@ import assertk.all
 import assertk.assertions.containsExactly
 import assertk.assertions.each
 import assertk.assertions.isEqualTo
+import assertk.assertions.doesNotContain
 import assertk.assertions.hasSize
+import assertk.assertions.isNotEmpty
 import assertk.assertions.isEmpty
 import assertk.assertions.isFalse
 import assertk.assertions.isSameInstanceAs
@@ -49,6 +51,7 @@ import sollecitom.libs.swissknife.messaging.domain.event.processing.ProcessEvent
 import sollecitom.libs.swissknife.messaging.domain.message.ReceivedMessage
 import sollecitom.libs.swissknife.kotlin.failure.policy.catchingFailures
 import sollecitom.libs.swissknife.messaging.test.utils.message.*
+import sollecitom.libs.swissknife.logger.test.utils.withCapturedLogs
 import sollecitom.libs.swissknife.test.utils.assertions.failedThrowing
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration
@@ -265,6 +268,23 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
     }
 
     @Test
+    fun `a type header with a newline is quoted escaped in every logged line, so it can't forge one`() = runTest {
+
+        val forged = ReceivedMessage.inMemorySpy<Event>(testEvent1(), properties = mapOf(AcmeMessagePropertyNames.forEvents.type to "forged\nERROR line"))
+        val processor = EventProcessor.withMessages(flowOf<ReceivedMessage<Event>>(forged), handlingBothTypes { EventProcessingResult.Success }, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = failingTheTest)
+
+        val logs = withCapturedLogs(PROCESSOR_LOGGER) {
+            processor.start()
+            delay(10.seconds)
+            processor.stop()
+        }
+
+        assertThat(logs.entries).isNotEmpty()
+        assertThat(logs.entries.map { "${it.message} ${it.error?.message.orEmpty()}" }).each { it.doesNotContain("\n") }
+        assertThat(forged.processingFailures).isNotEmpty()
+    }
+
+    @Test
     fun `a fatal failure reading a message's value halts the processor instead of retrying`() = runTest {
 
         val overflow = StackOverflowError("Reading a value nested too deep")
@@ -405,6 +425,7 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
     }
 
     private companion object {
+        const val PROCESSOR_LOGGER = "sollecitom.libs.pillar.messaging.implementation.event.processing.MessagingEventProcessor"
         val ACCEPTED_DELAYS = "at least ${durationsInWholeMilliseconds.start} and at most ${durationsInWholeMilliseconds.endInclusive}"
     }
 
