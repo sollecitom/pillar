@@ -1,3 +1,3 @@
 # Messaging Pulsar Avro
 
-Convenience extensions on `PulsarClient` to create `MessageConsumer` and `MessageProducer` instances from a `TopicAndSerde`, simplifying Pulsar integration for Avro-serialized events.
+Convenience extensions on `PulsarClient` to create `MessageConsumer` and `MessageProducer` instances from a `TopicAndSerde`, simplifying Pulsar integration for Avro-serialized events. Each consumer is ordered per segment of its topic and delivers at least once; acknowledging a message acknowledges every message received before it from the topic, so a processor acknowledges in the order it receives. Pass `eventConsumerOptions(environment)` from `messaging-pulsar-conventions` as its options, so its decode retries follow the event processor's, and add it to the service's readiness checks.

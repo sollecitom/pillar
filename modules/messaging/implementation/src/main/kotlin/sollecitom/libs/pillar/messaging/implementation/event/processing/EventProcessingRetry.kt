@@ -24,10 +24,19 @@ val EnvironmentKey.eventProcessingRetryInitialDelay: Key<Duration> get() = initi
  */
 val EnvironmentKey.eventProcessingRetryMaximumDelay: Key<Duration?> get() = maximumDelayKey
 
-/** How an event processor retries in place a message whose processing or acknowledgement failed: waiting [initialDelay] first, then doubling each wait up to [maximumDelay]. */
-internal data class EventProcessingRetry(val initialDelay: Duration, val maximumDelay: Duration) {
+/**
+ * How an event processor retries in place a message whose processing or acknowledgement failed: waiting [initialDelay] first, then doubling each wait up to [maximumDelay].
+ * A service's consumers retry a decode that must be retried the same way, so one setting governs every retry in place. Equal when both delays are.
+ */
+class EventProcessingRetry private constructor(val initialDelay: Duration, val maximumDelay: Duration) {
 
-    fun delayAfter(delay: Duration) = (delay * 2).coerceAtMost(maximumDelay)
+    internal fun delayAfter(delay: Duration) = (delay * 2).coerceAtMost(maximumDelay)
+
+    override fun equals(other: Any?) = this === other || other is EventProcessingRetry && initialDelay == other.initialDelay && maximumDelay == other.maximumDelay
+
+    override fun hashCode() = 31 * initialDelay.hashCode() + maximumDelay.hashCode()
+
+    override fun toString() = "EventProcessingRetry(initialDelay=$initialDelay, maximumDelay=$maximumDelay)"
 
     companion object {
 

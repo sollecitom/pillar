@@ -50,25 +50,21 @@ private class MessagingEventProcessor<in EVENT : Event>(
     }
 
     private suspend fun ReceivedMessage<EVENT>.consume() {
-        val declared = decoding { with(propertyNames) { eventType() } }
-        if (declared.name in handledNames) {
-            // A version mismatch cannot recover by retrying the same bytes in this process.
-            decoding {
-                check(declared in handler.handledTypes) { "Unsupported event type ${declared.stringValue}" }
-                check(value.type == declared) { "Event type does not match its message header" }
-            }
-            retryingInPlace { processWithForkedContext { handler(it) } }
-        }
+        retryingInPlace { process() }
         retryingInPlace { acknowledge() }
     }
 
-    private val ReceivedMessage<EVENT>.rawEventType get() = properties[propertyNames.forEvents.type]
-
-    private fun <RESULT> ReceivedMessage<EVENT>.decoding(action: () -> RESULT): RESULT = try {
-        action()
-    } catch (error: Throwable) {
-        throw UndecodableMessageException(messageId = id, key = key, eventType = rawEventType, cause = error)
+    // A missing or unreadable event type, a version this service doesn't handle yet, or a value that can't be read is code not yet deployed, so it's retried in place like a
+    // failing handler: the consumer only hands over messages it decoded, and skips those no environment could ever decode.
+    private suspend fun ReceivedMessage<EVENT>.process() {
+        val declared = with(propertyNames) { eventType() }
+        if (declared.name !in handledNames) return
+        check(declared in handler.handledTypes) { "Unsupported event type ${declared.stringValue}" }
+        check(value.type == declared) { "Event type does not match its message header" }
+        processWithForkedContext { handler(it) }
     }
+
+    private val ReceivedMessage<EVENT>.rawEventType get() = properties[propertyNames.forEvents.type]
 
     private suspend fun ReceivedMessage<EVENT>.retryingInPlace(action: suspend () -> Unit) {
 
@@ -96,8 +92,8 @@ private class MessagingEventProcessor<in EVENT : Event>(
 
 /**
  * Creates an [EventProcessor] that consumes events from a [MessageConnector], processing each with a forked invocation context.
- * A message whose processing or acknowledgement fails is retried in place, waiting the [eventProcessingRetryInitialDelay] [environment] sets and doubling each wait up to its [eventProcessingRetryMaximumDelay]; values out of range are refused here.
- * [onFatalFailure] runs when the processor can't go on; a service typically halts the process there, waiting as long as its configuration allows for an orderly exit.
+ * A message whose processing or acknowledgement fails, including one whose event type is missing, unreadable or in a version this service doesn't handle yet, is retried in place, waiting the [eventProcessingRetryInitialDelay] [environment] sets and doubling each wait up to its [eventProcessingRetryMaximumDelay]; values out of range are refused here.
+ * [onFatalFailure] runs when the processor can't go on: its message source failed, as a fatal failure out of a consumer's receive() does; a service typically halts the process there, waiting as long as its configuration allows for an orderly exit.
  */
 context(generator: Generators)
 fun <EVENT : Event> EventProcessor.Companion.withMessageConnector(

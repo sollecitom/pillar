@@ -8,7 +8,7 @@ micrometer = "1.18.1"
 sollecitom-swissknife = "1.0.109"
 sollecitom-acme-schema-catalogue = "1.0.23"
 # plugins
-sollecitom-gradle-plugins = "1.0.66"
+sollecitom-gradle-plugins = "1.0.67"
 
 [libraries]
 sollecitom-gradle-plugins-base = { module = "sollecitom.gradle-plugins:base", version.ref = "sollecitom-gradle-plugins" }
@@ -74,6 +74,7 @@ swissknife-pulsar-avro-utils = { module = "sollecitom.swissknife:pulsar-avro-uti
 swissknife-pulsar-json-utils = { module = "sollecitom.swissknife:pulsar-json-utils", version.ref = "sollecitom-swissknife" }
 swissknife-pulsar-json-serialization = { module = "sollecitom.swissknife:pulsar-json-serialization", version.ref = "sollecitom-swissknife" }
 swissknife-pulsar-messaging-adapter = { module = "sollecitom.swissknife:pulsar-messaging-adapter", version.ref = "sollecitom-swissknife" }
+swissknife-pulsar-test-utils = { module = "sollecitom.swissknife:pulsar-test-utils", version.ref = "sollecitom-swissknife" }
 swissknife-logging-standard-slf4j-configuration = { module = "sollecitom.swissknife:logging-standard-slf4j-configuration", version.ref = "sollecitom-swissknife" }
 swissknife-kotlin-extensions = { module = "sollecitom.swissknife:kotlin-extensions", version.ref = "sollecitom-swissknife" }
 swissknife-kotlin-failure-policy = { module = "sollecitom.swissknife:kotlin-failure-policy", version.ref = "sollecitom-swissknife" }

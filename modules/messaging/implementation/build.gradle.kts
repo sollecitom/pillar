@@ -13,6 +13,7 @@ dependencies {
     implementation(projects.correlationLoggingUtils)
     api(libs.swissknife.configuration.domain)
     testImplementation(libs.swissknife.ddd.test.utils)
+    testImplementation(libs.swissknife.kotlin.failure.policy)
     testImplementation(projects.messagingTestUtils)
     testImplementation(libs.swissknife.logging.standard.slf4j.configuration)
 }

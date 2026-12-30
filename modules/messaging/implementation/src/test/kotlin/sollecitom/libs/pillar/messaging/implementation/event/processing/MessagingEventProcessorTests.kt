@@ -2,33 +2,27 @@ package sollecitom.libs.pillar.messaging.implementation.event.processing
 
 import sollecitom.libs.pillar.messaging.domain.event.processing.EventHandler
 import sollecitom.libs.pillar.messaging.domain.event.processing.byType
+import assertk.Assert
 import assertk.assertThat
 import assertk.all
 import assertk.assertions.containsExactly
 import assertk.assertions.each
-import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
-import assertk.assertions.isInstanceOf
-import assertk.assertions.isNull
 import assertk.assertions.prop
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS
 import sollecitom.libs.pillar.messaging.conventions.AcmeMessagePropertyNames
 import sollecitom.libs.pillar.messaging.test.utils.event.processing.processAndWaitUntilAllAcked
-import sollecitom.libs.pillar.messaging.test.utils.message.UndecodableMessageSpy
 import sollecitom.libs.pillar.messaging.test.utils.message.asReceivedEventSpy
-import sollecitom.libs.pillar.messaging.test.utils.message.wasAcknowledgedSuccessfully
-import sollecitom.libs.pillar.messaging.test.utils.message.wasNotAcknowledgedSuccessfully
-import sollecitom.libs.pillar.messaging.test.utils.message.withType
-import sollecitom.libs.pillar.messaging.test.utils.message.withoutType
 import sollecitom.libs.swissknife.configuration.domain.ConfigurationProblem.OutOfRange
 import sollecitom.libs.swissknife.configuration.domain.ConfigurationRefused
 import sollecitom.libs.swissknife.configuration.domain.Environment
@@ -50,9 +44,11 @@ import sollecitom.libs.swissknife.ddd.test.utils.create
 import sollecitom.libs.swissknife.messaging.domain.event.processing.EventProcessingResult
 import sollecitom.libs.swissknife.messaging.domain.event.processing.ProcessEvent
 import sollecitom.libs.swissknife.messaging.domain.message.ReceivedMessage
+import sollecitom.libs.swissknife.kotlin.failure.policy.catchingFailures
 import sollecitom.libs.swissknife.messaging.test.utils.message.*
 import sollecitom.libs.swissknife.test.utils.assertions.failedThrowing
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -175,7 +171,7 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
 
         val environment = Environment.from("event.processing.retry.maximum.dely" to "1m")
 
-        val result = runCatching { EventProcessor.withMessages(flowOf(), handlingBothTypes { EventProcessingResult.Success }, environment = environment, onFatalFailure = failingTheTest) }
+        val result = catchingFailures { EventProcessor.withMessages(flowOf(), handlingBothTypes { EventProcessingResult.Success }, environment = environment, onFatalFailure = failingTheTest) }
 
         assertThat(result).failedThrowing<ConfigurationRefused>().prop(ConfigurationRefused::problems).containsExactly(UnknownSetting(key = "event-processing-retry-maximum-dely", root = "event.processing.retry"))
     }
@@ -185,7 +181,7 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
 
         val environment = Environment.from(mapOf(EnvironmentKey.eventProcessingRetryInitialDelay to "0s", EnvironmentKey.eventProcessingRetryMaximumDelay to "Infinity"))
 
-        val result = runCatching { EventProcessor.withMessages(flowOf(), handlingBothTypes { EventProcessingResult.Success }, environment = environment, onFatalFailure = failingTheTest) }
+        val result = catchingFailures { EventProcessor.withMessages(flowOf(), handlingBothTypes { EventProcessingResult.Success }, environment = environment, onFatalFailure = failingTheTest) }
 
         assertThat(result).failedThrowing<ConfigurationRefused>().prop(ConfigurationRefused::problems).containsExactly(
             OutOfRange(setting = EnvironmentKey.eventProcessingRetryInitialDelay.name, value = "0s", accepts = ACCEPTED_DELAYS),
@@ -198,7 +194,7 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
 
         val environment = Environment.from(mapOf(EnvironmentKey.eventProcessingRetryInitialDelay to "2s", EnvironmentKey.eventProcessingRetryMaximumDelay to "1s"))
 
-        val result = runCatching { EventProcessor.withMessages(flowOf(), handlingBothTypes { EventProcessingResult.Success }, environment = environment, onFatalFailure = failingTheTest) }
+        val result = catchingFailures { EventProcessor.withMessages(flowOf(), handlingBothTypes { EventProcessingResult.Success }, environment = environment, onFatalFailure = failingTheTest) }
 
         assertThat(result).failedThrowing<ConfigurationRefused>().prop(ConfigurationRefused::problems).containsExactly(
             OutOfRange(setting = EnvironmentKey.eventProcessingRetryMaximumDelay.name, value = "1s", accepts = "at least '${EnvironmentKey.eventProcessingRetryInitialDelay.name}', 2s")
@@ -226,12 +222,12 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
     }
 
     @Test
-    fun `a message of an unhandled type is acknowledged without decoding it`() = runTest {
+    fun `a message of an unhandled type is acknowledged without reading its value`() = runTest {
 
-        val undecodable = UndecodableMessageSpy.withType<Event>(TestEvent2.TYPE)
+        val unreadable = testEvent2().asReceivedEventSpy().withValueReadableAfter(failedReads = Int.MAX_VALUE)
         val handled = testEvent1().asReceivedEventSpy()
         val processed = mutableListOf<Event>()
-        val processor = EventProcessor.withMessages(flowOf(undecodable, handled), handling(TestEvent1.TYPE) { message ->
+        val processor = EventProcessor.withMessages(flowOf(unreadable, handled), handling(TestEvent1.TYPE) { message ->
             processed += message.value
             EventProcessingResult.Success
         }, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = failingTheTest)
@@ -239,73 +235,82 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
         processor.start()
         handled.awaitSuccessfulAck()
 
-        assertThat(undecodable).wasAcknowledgedSuccessfully()
+        assertThat(unreadable.delegate).wasAcknowledgedSuccessfully()
+        assertThat(unreadable.reads).isEqualTo(0)
         assertThat(processed).containsExactly(handled.value)
     }
 
     @Test
-    fun `an undecodable message of a handled type halts the processor without acknowledging it`() = runTest {
+    fun `a message of a handled type whose value can't be read yet is retried in place until it can`() = runTest {
 
-        val undecodable = UndecodableMessageSpy.withType<Event>(TestEvent1.TYPE)
+        val event = testEvent1()
+        val unreadable = event.asReceivedEventSpy().withValueReadableAfter(failedReads = 2)
         val following = testEvent1().asReceivedEventSpy()
         val processed = mutableListOf<Event>()
-        val halted = CompletableDeferred<Throwable>()
-        val processor = EventProcessor.withMessages(flowOf(undecodable, following), handling(TestEvent1.TYPE) { message ->
+        val processor = EventProcessor.withMessages(flowOf(unreadable, following), handling(TestEvent1.TYPE) { message ->
             processed += message.value
             EventProcessingResult.Success
-        }, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = halted::complete)
+        }, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = failingTheTest)
 
         processor.start()
-        val failure = halted.await()
+        following.awaitSuccessfulAck()
 
-        assertThat(failure).isInstanceOf<UndecodableMessageException>().all {
-            prop(UndecodableMessageException::messageId).isEqualTo(undecodable.id)
-            prop(UndecodableMessageException::eventType).isEqualTo(TestEvent1.TYPE.stringValue)
-        }
-        assertThat(undecodable).wasNotAcknowledgedSuccessfully()
-        assertThat(following).wasNotAcknowledgedSuccessfully()
-        assertThat(processed).isEmpty()
+        assertThat(unreadable.delegate).wasAcknowledgedSuccessfully()
+        assertThat(processed).containsExactly(event, following.value)
+        assertThat(testScheduler.currentTime).isEqualTo((1 + 2).seconds.inWholeMilliseconds)
     }
 
     @Test
-    fun `waiting for all messages to be acknowledged fails when one of them has no event type`() = runTest {
+    fun `a message without an event type is retried in place without halting or acknowledging it`() = runTest {
 
         val untyped = ReceivedMessage.inMemorySpy<Event>(testEvent1())
 
-        val result = runCatching { listOf(untyped).processAndWaitUntilAllAcked(handling(TestEvent1.TYPE) { EventProcessingResult.Success }) }
+        val outcome = processingFor(10.minutes, untyped)
 
-        assertThat(result).failedThrowing<UndecodableMessageException>()
+        assertThat(outcome).neverProcessedOrAcknowledged()
     }
 
     @Test
-    fun `a message without an event type halts the processor without acknowledging it`() = runTest {
-
-        val untyped = UndecodableMessageSpy.withoutType<Event>()
-        val halted = CompletableDeferred<Throwable>()
-        val processor = EventProcessor.withMessages(flowOf(untyped), handling(TestEvent1.TYPE) { EventProcessingResult.Success }, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = halted::complete)
-
-        processor.start()
-        val failure = halted.await()
-
-        assertThat(failure).isInstanceOf<UndecodableMessageException>().all {
-            prop(UndecodableMessageException::messageId).isEqualTo(untyped.id)
-            prop(UndecodableMessageException::eventType).isNull()
-        }
-        assertThat(untyped).wasNotAcknowledgedSuccessfully()
-    }
-
-    @Test
-    fun `a message with an unparseable event type halts the processor without acknowledging it`() = runTest {
+    fun `a message with an unparseable event type is retried in place without halting or acknowledging it`() = runTest {
 
         val malformed = ReceivedMessage.inMemorySpy<Event>(testEvent1(), properties = mapOf(AcmeMessagePropertyNames.forEvents.type to "not an event type"))
+
+        val outcome = processingFor(10.minutes, malformed)
+
+        assertThat(outcome).neverProcessedOrAcknowledged()
+    }
+
+    @Test
+    fun `an unknown version of a handled event type is retried in place without halting or acknowledging it`() = runTest {
+
+        val newerVersion = testEvent1(type = TestEvent1.TYPE.copy(version = 2.let(::IntVersion))).asReceivedEventSpy()
+
+        val outcome = processingFor(10.minutes, newerVersion)
+
+        assertThat(outcome).neverProcessedOrAcknowledged()
+    }
+
+    @Test
+    fun `a value whose type differs from its message header is retried in place without halting or acknowledging it`() = runTest {
+
+        val mislabelled = ReceivedMessage.inMemorySpy<Event>(testEvent2(), properties = mapOf(AcmeMessagePropertyNames.forEvents.type to TestEvent1.TYPE.stringValue))
+
+        val outcome = processingFor(10.minutes, mislabelled)
+
+        assertThat(outcome).neverProcessedOrAcknowledged()
+    }
+
+    @Test
+    fun `a fatal failure of the message source halts the processor`() = runTest {
+
+        val sourceFailure = StackOverflowError("A fatal failure out of the consumer's receive()")
         val halted = CompletableDeferred<Throwable>()
-        val processor = EventProcessor.withMessages(flowOf(malformed), handling(TestEvent1.TYPE) { EventProcessingResult.Success }, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = halted::complete)
+        val processor = EventProcessor.withMessages(flow<ReceivedMessage<Event>> { throw sourceFailure }, handling(TestEvent1.TYPE) { EventProcessingResult.Success }, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = halted::complete)
 
         processor.start()
         val failure = halted.await()
 
-        assertThat(failure).isInstanceOf<UndecodableMessageException>().prop(UndecodableMessageException::eventType).isEqualTo("not an event type")
-        assertThat(malformed).wasNotAcknowledgedSuccessfully()
+        assertThat(failure).isEqualTo(sourceFailure)
     }
 
     @Test
@@ -369,25 +374,9 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
     }
 
     @Test
-    fun `an unknown version of a handled event type is not acknowledged`() = runTest {
-
-        val newerVersion = testEvent1(type = TestEvent1.TYPE.copy(version = 2.let(::IntVersion))).asReceivedEventSpy()
-        val handler = CountingEventHandler(EventHandler.byType<Event>(mapOf(TestEvent1.TYPE to ProcessEvent { EventProcessingResult.Success })))
-        val following = testEvent1().asReceivedEventSpy()
-        val halted = CompletableDeferred<Throwable>()
-        val processor = EventProcessor.withMessages(flowOf(newerVersion, following), handler, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = halted::complete)
-
-        processor.start()
-        assertThat(halted.await()).isInstanceOf<UndecodableMessageException>()
-        assertThat(handler.invocations).isEqualTo(0)
-        assertThat(following).wasNotAcknowledgedSuccessfully()
-        assertThat(newerVersion).wasNotAcknowledgedSuccessfully()
-    }
-
-    @Test
     fun `a processor must handle at least one event type`() {
 
-        val result = runCatching { EventProcessor.withMessages(flowOf(), handling { EventProcessingResult.Success }, environment = Environment.EMPTY, onFatalFailure = failingTheTest) }
+        val result = catchingFailures { EventProcessor.withMessages(flowOf(), handling { EventProcessingResult.Success }, environment = Environment.EMPTY, onFatalFailure = failingTheTest) }
 
         assertThat(result).failedThrowing<IllegalArgumentException>()
     }
@@ -409,6 +398,44 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
             return delegate(event)
         }
     }
+
+    /** Runs a processor handling both test types over [message] and a valid one after it for [duration], then stops it and reports what happened. */
+    private suspend fun TestScope.processingFor(duration: Duration, message: ReceivedMessageSpy<Event>): ProcessingOutcome {
+
+        val following = testEvent1().asReceivedEventSpy()
+        val handler = CountingEventHandler(handlingBothTypes { EventProcessingResult.Success })
+        val halted = CompletableDeferred<Throwable>()
+        val processor = EventProcessor.withMessages(flowOf(message, following), handler, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = halted::complete)
+        processor.start()
+        delay(duration)
+        processor.stop()
+        return ProcessingOutcome(message = message, following = following, handlerInvocations = handler.invocations, halted = halted.isCompleted)
+    }
+
+    private data class ProcessingOutcome(val message: ReceivedMessageSpy<Event>, val following: ReceivedMessageSpy<Event>, val handlerInvocations: Int, val halted: Boolean)
+
+    private fun Assert<ProcessingOutcome>.neverProcessedOrAcknowledged() = all {
+        prop(ProcessingOutcome::halted).isFalse()
+        prop(ProcessingOutcome::handlerInvocations).isEqualTo(0)
+        prop(ProcessingOutcome::message).wasNotAcknowledgedSuccessfully()
+        prop(ProcessingOutcome::following).wasNotAcknowledgedSuccessfully()
+    }
+
+    /** A received message whose value fails to read [failedReads] times, as one this version of a service can't decode yet does, then reads as [delegate]'s. */
+    private class ValueFailingSpy(val delegate: ReceivedMessageSpy<Event>, private val failedReads: Int) : ReceivedMessage<Event> by delegate {
+
+        var reads = 0
+            private set
+
+        override val value: Event
+            get() {
+                reads++
+                if (reads <= failedReads) error("This version of the service can't read the value yet")
+                return delegate.value
+            }
+    }
+
+    private fun ReceivedMessageSpy<Event>.withValueReadableAfter(failedReads: Int) = ValueFailingSpy(delegate = this, failedReads = failedReads)
 
     private fun handlingBothTypes(process: suspend (ReceivedMessage<Event>) -> EventProcessingResult) = handling(TestEvent1.TYPE, TestEvent2.TYPE, process = process)
 
