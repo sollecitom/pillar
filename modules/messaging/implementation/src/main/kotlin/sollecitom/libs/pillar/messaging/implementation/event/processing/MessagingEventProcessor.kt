@@ -111,7 +111,7 @@ private class MessagingEventProcessor<in EVENT : Event>(
 /**
  * Creates an [EventProcessor] that consumes events from a [MessageConnector], processing each with a forked invocation context.
  * A message whose processing or acknowledgement fails, including one whose event type is missing, unreadable or in a version this service doesn't handle yet, is retried in place, waiting the [eventProcessingRetryInitialDelay] [environment] sets and doubling each wait up to its [eventProcessingRetryMaximumDelay]; values out of range are refused here.
- * Each retry shows in the message's source while it lasts (a Pulsar consumer's health detail), so an instance stuck on one message is visible.
+ * Each retry is logged, and shows in the message's source while it lasts (a Pulsar consumer's health detail), so an instance stuck on one message is visible in its log, and wherever the service shows that detail.
  * [onFatalFailure] runs when the processor can't go on: its message source failed, as a fatal failure out of a consumer's receive() does, or a fatal failure (running out of memory or stack, a class that can't link) came out of processing or acknowledging a message; a service typically halts the process there, waiting as long as its configuration allows for an orderly exit.
  */
 context(generator: Generators)
