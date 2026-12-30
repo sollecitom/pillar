@@ -12,10 +12,14 @@ import assertk.assertions.doesNotContain
 import assertk.assertions.hasSize
 import assertk.assertions.isNotEmpty
 import assertk.assertions.isEmpty
+import assertk.assertions.hasMessage
 import assertk.assertions.isFalse
+import assertk.assertions.isInstanceOf
+import assertk.assertions.isTrue
 import assertk.assertions.isSameInstanceAs
 import assertk.assertions.prop
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.flow
@@ -367,6 +371,45 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
         val failure = halted.await()
 
         assertThat(failure).isEqualTo(sourceFailure)
+    }
+
+    @Test
+    fun `a fatal failure out of a handler while the processor is being stopped still halts it`() = runTest {
+
+        val outOfMemory = OutOfMemoryError("Out of memory while a handler cleans up")
+        val handling = CompletableDeferred<Unit>()
+        val halted = CompletableDeferred<Throwable>()
+        val processor = EventProcessor.withMessages(flowOf<ReceivedMessage<Event>>(testEvent1().asReceivedEventSpy()), handling(TestEvent1.TYPE) {
+            try {
+                handling.complete(Unit)
+                awaitCancellation()
+            } finally {
+                throw outOfMemory
+            }
+        }, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = halted::complete)
+        processor.start()
+        handling.await()
+
+        processor.stop()
+
+        // The coroutines library may hand on a copy of the error made to recover its stack trace, so the halt is checked by the error's type and message.
+        assertThat(halted.isCompleted).isTrue()
+        assertThat(halted.getCompleted()).isInstanceOf<OutOfMemoryError>().hasMessage(outOfMemory.message)
+    }
+
+    @Test
+    fun `a failure of the message source whose message can't be read still halts the processor`() = runTest {
+
+        val sourceFailure = object : IllegalStateException() {
+            override val message: String get() = throw IllegalStateException("The message can't be read")
+        }
+        val halted = CompletableDeferred<Throwable>()
+        val processor = EventProcessor.withMessages(flow<ReceivedMessage<Event>> { throw sourceFailure }, handling(TestEvent1.TYPE) { EventProcessingResult.Success }, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = halted::complete)
+
+        processor.start()
+        val failure = halted.await()
+
+        assertThat(failure).isSameInstanceAs(sourceFailure)
     }
 
     @Test

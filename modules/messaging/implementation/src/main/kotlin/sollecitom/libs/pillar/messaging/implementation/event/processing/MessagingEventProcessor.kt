@@ -6,9 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart.LAZY
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import sollecitom.libs.pillar.messaging.conventions.AcmeMessagePropertyNames
@@ -23,6 +21,8 @@ import sollecitom.libs.swissknife.messaging.domain.message.ReceivedMessage
 import sollecitom.libs.swissknife.messaging.domain.message.connector.MessageConnector
 import sollecitom.libs.swissknife.messaging.domain.message.properties.MessagePropertyNames
 import sollecitom.libs.swissknife.core.domain.text.OutsideText
+import sollecitom.libs.swissknife.kotlin.failure.policy.description
+import sollecitom.libs.swissknife.kotlin.failure.policy.suspendCatchingEverything
 import sollecitom.libs.swissknife.kotlin.failure.policy.suspendCatchingFailures
 
 private class MessagingEventProcessor<in EVENT : Event>(
@@ -41,14 +41,16 @@ private class MessagingEventProcessor<in EVENT : Event>(
 
     private val handledNames = handler.handledTypes.map { it.name }.toSet()
 
+    // The last resort at the top of the processor's coroutine: whatever ends the flow of messages, other than the processor being stopped, halts it. A fatal failure halts it even
+    // while it's being stopped, since one thrown then (an out-of-memory error out of a handler's cleanup) would otherwise vanish behind the stop's cancellation.
     val processing = scope.launch(start = LAZY) {
-        try {
-            messages.collect { message -> message.consume() }
-        } catch (error: Throwable) {
-            currentCoroutineContext().ensureActive()
-            logger.error(error = error) { "Halting the event processor: ${error.message}" }
-            onFatalFailure(error)
-        }
+        suspendCatchingEverything { messages.collect { message -> message.consume() } }.onFailure(::halt)
+    }
+
+    // The failure is read through description(), which never throws, so a failure whose message can't be read still reaches onFatalFailure.
+    private fun halt(failure: Throwable) {
+        logger.error(error = failure) { "Halting the event processor: ${failure.description()}" }
+        onFatalFailure(failure)
     }
 
     private suspend fun ReceivedMessage<EVENT>.consume() {
