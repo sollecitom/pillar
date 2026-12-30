@@ -171,7 +171,7 @@ class GatewayInfoContextParsingFilterTests : Generators by Generators.testProvid
     fun `an invocation context nested as deep as schema validation allows is refused by its schema`() {
 
         val handler = parsingFilter().then { Response(OK) }
-        val request = Request(GET, "/").header(headerName, nestedObjects(depth = JsonSchema.MAX_VALIDATED_NESTING_DEPTH))
+        val request = Request(GET, "/").header(headerName, nestedObjects(depth = JsonSchema.DEFAULT_MAX_VALIDATED_NESTING_DEPTH))
 
         val (response, logs) = withCapturedLogsOf(GatewayInfoContextParsingFilter) { handler(request) }
 
@@ -188,7 +188,7 @@ class GatewayInfoContextParsingFilterTests : Generators by Generators.testProvid
         val (response, logs) = withCapturedLogsOf(GatewayInfoContextParsingFilter) { handler(request) }
 
         assertThat(response.status).isEqualTo(BAD_REQUEST)
-        assertThat(logs.single().message).contains("JSON nested deeper than ${JsonSchema.MAX_VALIDATED_NESTING_DEPTH} isn't validated")
+        assertThat(logs.single().message).contains("JSON nested deeper than ${JsonSchema.DEFAULT_MAX_VALIDATED_NESTING_DEPTH} isn't validated")
     }
 
     @Test

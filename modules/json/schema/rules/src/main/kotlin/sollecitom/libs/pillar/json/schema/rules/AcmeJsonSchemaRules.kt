@@ -19,7 +19,7 @@ object AcmeJsonSchemaRules : ComplianceRuleSet<JsonSchema> {
             DisallowRequiringUndeclaredPropertiesRule,
             DisallowConstKeywordRule,
             BoundedRecursivePatternRule,
-            BoundedSchemaNestingRule
+            BoundedSchemaNestingRule()
         )
     }
 }
