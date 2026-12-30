@@ -17,7 +17,8 @@ object AcmeJsonSchemaRules : ComplianceRuleSet<JsonSchema> {
             MandatoryAdditionalPropertiesRule(affectPureUnionTypes = affectPureUnionTypesInAdditionalPropertiesRules),
             EnforcedAdditionalPropertiesValueRule(enforcedValue = enforcedAdditionalPropertiesValue, affectPureUnionTypes = affectPureUnionTypesInAdditionalPropertiesRules),
             DisallowRequiringUndeclaredPropertiesRule,
-            DisallowConstKeywordRule
+            DisallowConstKeywordRule,
+            BoundedRecursivePatternRule
         )
     }
 }
