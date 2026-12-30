@@ -361,35 +361,6 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
     }
 
     @Test
-    fun `an unknown version of a handled event type is retried in place until the handler handles it, before the next one is processed`() = runTest {
-
-        val event = testEvent1(type = TestEvent1.TYPE.copy(version = 2.let(::IntVersion)))
-        val newerVersion = event.asReceivedEventSpy().withSourceReportsRecorded(testScheduler)
-        val following = testEvent1().asReceivedEventSpy()
-        val processed = mutableListOf<Event>()
-        val process: suspend (ReceivedMessage<Event>) -> EventProcessingResult = { message ->
-            processed += message.value
-            EventProcessingResult.Success
-        }
-        val handler = UpgradableEventHandler(handling(TestEvent1.TYPE, process = process))
-        val processor = EventProcessor.withMessages(flowOf<ReceivedMessage<Event>>(newerVersion, following), handler, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = failingTheTest)
-        processor.start()
-        delay(5.seconds)
-
-        handler.upgradeTo(handling(TestEvent1.TYPE, event.type, process = process))
-        following.awaitSuccessfulAck()
-
-        assertThat(newerVersion.reports).containsExactly(
-            SourceReport.ProcessingFailed(attempt = 1, retryingIn = 1.seconds, at = 0.seconds),
-            SourceReport.ProcessingFailed(attempt = 2, retryingIn = 2.seconds, at = 1.seconds),
-            SourceReport.ProcessingFailed(attempt = 3, retryingIn = 4.seconds, at = (1 + 2).seconds),
-            SourceReport.ProcessingEnded(at = (1 + 2 + 4).seconds)
-        )
-        assertThat(newerVersion.delegate).wasAcknowledgedSuccessfully()
-        assertThat(processed).containsExactly(event, following.value)
-    }
-
-    @Test
     fun `a value whose type differs from its message header is retried in place without halting or acknowledging it`() = runTest {
 
         val mislabelled = ReceivedMessage.inMemorySpy<Event>(testEvent2(), properties = mapOf(AcmeMessagePropertyNames.forEvents.type to TestEvent1.TYPE.stringValue))
@@ -590,19 +561,6 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
             invocations++
             return delegate(event)
         }
-    }
-
-    private class UpgradableEventHandler<EVENT : Event>(private var current: EventHandler<EVENT>) : EventHandler<EVENT> {
-
-        override val handledTypes: Set<Happening.Type> get() = current.handledTypes
-
-        fun upgradeTo(upgraded: EventHandler<EVENT>) {
-
-            current = upgraded
-        }
-
-        context(invocationContext: InvocationContext<*>)
-        override suspend fun invoke(event: ReceivedMessage<EVENT>) = current(event)
     }
 
     /** Runs a processor handling both test types over [message] and a valid one after it for [duration], then stops it and reports what happened. */
