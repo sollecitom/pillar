@@ -12,16 +12,19 @@ import assertk.assertions.doesNotContain
 import assertk.assertions.hasSize
 import assertk.assertions.isNotEmpty
 import assertk.assertions.isEmpty
-import assertk.assertions.hasMessage
 import assertk.assertions.isFalse
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isTrue
 import assertk.assertions.isSameInstanceAs
+import assertk.assertions.single
+import assertk.assertions.support.expected
+import assertk.assertions.support.show
 import assertk.assertions.prop
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.asFlow
+import java.util.concurrent.CompletionException
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
@@ -392,9 +395,50 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
 
         processor.stop()
 
-        // The coroutines library may hand on a copy of the error made to recover its stack trace, so the halt is checked by the error's type and message.
         assertThat(halted.isCompleted).isTrue()
-        assertThat(halted.getCompleted()).isInstanceOf<OutOfMemoryError>().hasMessage(outOfMemory.message)
+        assertThat(halted.getCompleted()).isTheOriginalOrARecoveredCopyOf(outOfMemory)
+    }
+
+    @Test
+    fun `a fatal failure out of a handler halts the processor with it instead of retrying`() = runTest {
+
+        val linkageFailure = NoClassDefFoundError("A class the handler needs can't be loaded")
+        val message = testEvent1().asReceivedEventSpy()
+        val halted = CompletableDeferred<Throwable>()
+        val processor = EventProcessor.withMessages(flowOf<ReceivedMessage<Event>>(message), handling(TestEvent1.TYPE) { throw linkageFailure }, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = halted::complete)
+
+        processor.start()
+        val failure = halted.await()
+
+        assertThat(failure).isTheOriginalOrARecoveredCopyOf(linkageFailure)
+        assertThat(message.processingFailures).isEmpty()
+        assertThat(message).wasNotAcknowledgedSuccessfully()
+    }
+
+    @Test
+    fun `a fatal failure carried in a JDK wrapper out of a handler while the processor is being stopped halts it with the fatal failure itself`() = runTest {
+
+        val outOfMemory = OutOfMemoryError("Out of memory while a handler cleans up, carried by a future")
+        val handling = CompletableDeferred<Unit>()
+        val halted = CompletableDeferred<Throwable>()
+        val processor = EventProcessor.withMessages(flowOf<ReceivedMessage<Event>>(testEvent1().asReceivedEventSpy()), handling(TestEvent1.TYPE) {
+            try {
+                handling.complete(Unit)
+                awaitCancellation()
+            } finally {
+                throw CompletionException(outOfMemory)
+            }
+        }, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = halted::complete)
+        processor.start()
+        handling.await()
+
+        processor.stop()
+
+        assertThat(halted.isCompleted).isTrue()
+        assertThat(halted.getCompleted()).all {
+            isSameInstanceAs(outOfMemory)
+            prop("suppressed") { it.suppressed.toList() }.single().isInstanceOf<CompletionException>()
+        }
     }
 
     @Test
@@ -470,6 +514,12 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
     private companion object {
         const val PROCESSOR_LOGGER = "sollecitom.libs.pillar.messaging.implementation.event.processing.MessagingEventProcessor"
         val ACCEPTED_DELAYS = "at least ${durationsInWholeMilliseconds.start} and at most ${durationsInWholeMilliseconds.endInclusive}"
+    }
+
+    // kotlinx.coroutines' stack-trace recovery, on in tests (under -ea) and off in production, may hand on a copy of an error made across a coroutine boundary, with the original as its cause.
+    private fun Assert<Throwable>.isTheOriginalOrARecoveredCopyOf(original: Throwable) = given { actual ->
+        if (actual === original || actual.cause === original) return@given
+        expected("the original ${show(original)}, or a copy whose cause is it, but was ${show(actual)}")
     }
 
     private val failingTheTest: (Throwable) -> Unit = { error -> throw AssertionError("The processor halted unexpectedly", error) }
