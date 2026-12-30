@@ -20,11 +20,12 @@ import sollecitom.libs.swissknife.pulsar.test.utils.admin
 import sollecitom.libs.swissknife.pulsar.test.utils.client
 import sollecitom.libs.swissknife.pulsar.test.utils.ensureTopicExists
 import sollecitom.libs.swissknife.pulsar.test.utils.newPulsarContainer
+import sollecitom.libs.swissknife.readiness.domain.checkReadiness
 import sollecitom.libs.swissknife.test.utils.execution.utils.test
 import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
 
-/* A factory called without a customizer gets swissknife's defaults, where it used to get Pulsar's own: consumers start from the earliest message, producers don't chunk. */
+/* A factory called without a customizer gets pillar's defaults: consumers start a new subscription from the latest message, and producers take swissknife's, which don't chunk. */
 @TestInstance(PER_CLASS)
 class PulsarFactoryDefaultsTests : Generators by Generators.testProvider {
 
@@ -33,19 +34,24 @@ class PulsarFactoryDefaultsTests : Generators by Generators.testProvider {
     // A limit above the test broker's own (17 MiB), so a value the broker can't take as one entry passes the client's own check, and only chunking could send it.
     private val client = pulsar.client(settings = mapOf(MESSAGE_SIZE_LIMIT to "64MiB"))
 
+    // The topic has one segment, so a message published before the subscription would be received first if the consumer started from the earliest message.
     @Test
-    fun `a consumer made without a customizer starts a new subscription from the earliest message`() = test(timeout = 60.seconds) {
+    fun `subscribing with a consumer made without a customizer, between two messages`() = test(timeout = 60.seconds) {
 
         val topicAndSerde = newTopicAndSerde()
         val instance = newInstance()
-        client.newMessageProducer(topicAndSerde, instance).also { producer -> producer.start(); producer.produce(topicAndSerde.toOutboundMessage(newPaint("written before the subscription"))); producer.stop() }
-
+        val producer = client.newMessageProducer(topicAndSerde, instance).apply { start() }
+        producer.produce(topicAndSerde.toOutboundMessage(newPaint("written before the subscription")))
         val consumer = client.newMessageConsumer(topicAndSerde, instance, options = PulsarStreamConsumerOptions())
         consumer.start()
+        val _ = consumer.checkReadiness(timeout = 30.seconds)
+        producer.produce(topicAndSerde.toOutboundMessage(newPaint("written after the subscription")))
+
         val received = withTimeout(30.seconds) { consumer.receive() }
         consumer.stop()
+        producer.stop()
 
-        assertThat(received.value.colour).isEqualTo("written before the subscription")
+        assertThat(received.value.colour).isEqualTo("written after the subscription")
     }
 
     @Test
