@@ -2,6 +2,7 @@ package sollecitom.libs.pillar.json.schema.rules
 
 import sollecitom.libs.pillar.json.schema.rules.specs.AdditionalPropertiesTestSpecification
 import sollecitom.libs.pillar.json.schema.rules.specs.BoundedRecursivePatternsTestSpecification
+import sollecitom.libs.pillar.json.schema.rules.specs.BoundedSchemaNestingTestSpecification
 import sollecitom.libs.pillar.json.schema.rules.specs.DisallowedConstKeywordTestSpecification
 import sollecitom.libs.pillar.json.schema.rules.specs.PropertyNamesTestSpecification
 import sollecitom.libs.pillar.json.schema.rules.specs.RequiredPropertiesTestSpecification
@@ -38,6 +39,12 @@ class AcmeJsonSchemaRulesTests {
 
     @Nested
     inner class BoundedRecursivePatterns : BoundedRecursivePatternsTestSpecification {
+
+        override val rules get() = AcmeJsonSchemaRules
+    }
+
+    @Nested
+    inner class BoundedSchemaNesting : BoundedSchemaNestingTestSpecification {
 
         override val rules get() = AcmeJsonSchemaRules
     }
