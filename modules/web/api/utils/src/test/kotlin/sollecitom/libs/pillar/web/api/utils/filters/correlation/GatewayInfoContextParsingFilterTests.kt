@@ -26,6 +26,7 @@ import sollecitom.libs.pillar.web.api.utils.withInvocationContext
 import sollecitom.libs.swissknife.core.test.utils.testProvider
 import sollecitom.libs.swissknife.core.utils.Generators
 import sollecitom.libs.swissknife.json.parsing.JsonParsing
+import sollecitom.libs.swissknife.json.utils.JsonSchema
 import sollecitom.libs.swissknife.correlation.core.domain.context.InvocationContext
 import sollecitom.libs.swissknife.correlation.core.test.utils.context.authenticated
 import sollecitom.libs.swissknife.web.api.utils.filters.correlation.InvocationContextKeys
@@ -167,7 +168,19 @@ class GatewayInfoContextParsingFilterTests : Generators by Generators.testProvid
     }
 
     @Test
-    fun `an invocation context nested as deep as the JSON check allows is refused by its schema`() {
+    fun `an invocation context nested as deep as schema validation allows is refused by its schema`() {
+
+        val handler = parsingFilter().then { Response(OK) }
+        val request = Request(GET, "/").header(headerName, nestedObjects(depth = JsonSchema.MAX_VALIDATED_NESTING_DEPTH))
+
+        val (response, logs) = withCapturedLogsOf(GatewayInfoContextParsingFilter) { handler(request) }
+
+        assertThat(response.status).isEqualTo(BAD_REQUEST)
+        assertThat(logs.single().message).contains("The invocation context doesn't match its schema")
+    }
+
+    @Test
+    fun `an invocation context nested deeper than schema validation allows, as deep as the JSON check allows, is refused before it's validated`() {
 
         val handler = parsingFilter().then { Response(OK) }
         val request = Request(GET, "/").header(headerName, nestedObjects(depth = JsonParsing.MAX_NESTING_DEPTH))
@@ -175,7 +188,7 @@ class GatewayInfoContextParsingFilterTests : Generators by Generators.testProvid
         val (response, logs) = withCapturedLogsOf(GatewayInfoContextParsingFilter) { handler(request) }
 
         assertThat(response.status).isEqualTo(BAD_REQUEST)
-        assertThat(logs.single().message).contains("The invocation context doesn't match its schema")
+        assertThat(logs.single().message).contains("JSON nested deeper than ${JsonSchema.MAX_VALIDATED_NESTING_DEPTH} isn't validated")
     }
 
     @Test
