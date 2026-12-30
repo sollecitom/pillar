@@ -400,19 +400,19 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
     }
 
     /** Runs a processor handling both test types over [message] and a valid one after it for [duration], then stops it and reports what happened. */
-    private suspend fun TestScope.processingFor(duration: Duration, message: ReceivedMessageSpy<Event>): ProcessingOutcome {
+    private suspend fun TestScope.processingFor(duration: Duration, message: ReceivedMessageSpy<out Event>): ProcessingOutcome {
 
         val following = testEvent1().asReceivedEventSpy()
         val handler = CountingEventHandler(handlingBothTypes { EventProcessingResult.Success })
         val halted = CompletableDeferred<Throwable>()
-        val processor = EventProcessor.withMessages(flowOf(message, following), handler, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = halted::complete)
+        val processor = EventProcessor.withMessages(flowOf<ReceivedMessage<Event>>(message, following), handler, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = halted::complete)
         processor.start()
         delay(duration)
         processor.stop()
         return ProcessingOutcome(message = message, following = following, handlerInvocations = handler.invocations, halted = halted.isCompleted)
     }
 
-    private data class ProcessingOutcome(val message: ReceivedMessageSpy<Event>, val following: ReceivedMessageSpy<Event>, val handlerInvocations: Int, val halted: Boolean)
+    private data class ProcessingOutcome(val message: ReceivedMessageSpy<*>, val following: ReceivedMessageSpy<*>, val handlerInvocations: Int, val halted: Boolean)
 
     private fun Assert<ProcessingOutcome>.neverProcessedOrAcknowledged() = all {
         prop(ProcessingOutcome::halted).isFalse()
@@ -422,7 +422,7 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
     }
 
     /** A received message whose value fails to read [failedReads] times, as one this version of a service can't decode yet does, then reads as [delegate]'s. */
-    private class ValueFailingSpy(val delegate: ReceivedMessageSpy<Event>, private val failedReads: Int) : ReceivedMessage<Event> by delegate {
+    private class ValueFailingSpy(val delegate: ReceivedMessageSpy<out Event>, private val failedReads: Int) : ReceivedMessage<Event> by delegate {
 
         var reads = 0
             private set
@@ -435,7 +435,7 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
             }
     }
 
-    private fun ReceivedMessageSpy<Event>.withValueReadableAfter(failedReads: Int) = ValueFailingSpy(delegate = this, failedReads = failedReads)
+    private fun ReceivedMessageSpy<out Event>.withValueReadableAfter(failedReads: Int) = ValueFailingSpy(delegate = this, failedReads = failedReads)
 
     private fun handlingBothTypes(process: suspend (ReceivedMessage<Event>) -> EventProcessingResult) = handling(TestEvent1.TYPE, TestEvent2.TYPE, process = process)
 
