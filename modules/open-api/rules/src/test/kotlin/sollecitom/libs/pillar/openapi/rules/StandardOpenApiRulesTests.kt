@@ -27,6 +27,7 @@ import sollecitom.libs.swissknife.openapi.checking.checker.rules.WhitelistedOpen
 import io.swagger.v3.oas.models.OpenAPI
 import io.swagger.v3.oas.models.PathItem.HttpMethod.*
 import io.swagger.v3.oas.models.SpecVersion
+import io.swagger.v3.oas.models.media.ObjectSchema
 import io.swagger.v3.oas.models.media.StringSchema
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -503,7 +504,7 @@ private class StandardOpenApiRulesTests : OpenApiTestSpecification {
         @Test
         fun `a failure response example that doesn't comply with its schema is refused`() {
 
-            val api = apiWithAFailureResponseExample(example = mapOf("reason" to "http.request-body-too-large"))
+            val api = apiWithAFailureResponseExample(example = mapOf("type" to "/problems/refused"))
 
             val result = api.checkAgainstRules(AcmeOpenApiRules)
 
@@ -515,14 +516,15 @@ private class StandardOpenApiRulesTests : OpenApiTestSpecification {
         @Test
         fun `a failure response example that complies with its schema is accepted`() {
 
-            val api = apiWithAFailureResponseExample(example = "http.request-body-too-large")
+            val api = apiWithAFailureResponseExample(example = mapOf("type" to "/problems/refused", "reason" to "http.request-body-too-large"))
 
             val result = api.checkAgainstRules(AcmeOpenApiRules)
 
             assertThat(result).isCompliant()
         }
 
-        private fun apiWithAFailureResponseExample(example: Any) = openApi {
+        // An object schema, since a string schema turns any example into its text, which a string schema accepts.
+        private fun apiWithAFailureResponseExample(example: Map<String, String>) = openApi {
             path(validPath) {
                 post {
                     withValidFields()
@@ -533,7 +535,7 @@ private class StandardOpenApiRulesTests : OpenApiTestSpecification {
                             content {
                                 mediaTypes {
                                     add("application/problem+json") {
-                                        schema = StringSchema()
+                                        schema = ObjectSchema().addProperty("reason", StringSchema()).addRequiredItem("reason")
                                         this.example = example
                                     }
                                 }
