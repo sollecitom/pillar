@@ -227,7 +227,7 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
         val unreadable = testEvent2().asReceivedEventSpy().withValueReadableAfter(failedReads = Int.MAX_VALUE)
         val handled = testEvent1().asReceivedEventSpy()
         val processed = mutableListOf<Event>()
-        val processor = EventProcessor.withMessages(flowOf(unreadable, handled), handling(TestEvent1.TYPE) { message ->
+        val processor = EventProcessor.withMessages(flowOf<ReceivedMessage<Event>>(unreadable, handled), handling(TestEvent1.TYPE) { message ->
             processed += message.value
             EventProcessingResult.Success
         }, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = failingTheTest)
@@ -247,7 +247,7 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
         val unreadable = event.asReceivedEventSpy().withValueReadableAfter(failedReads = 2)
         val following = testEvent1().asReceivedEventSpy()
         val processed = mutableListOf<Event>()
-        val processor = EventProcessor.withMessages(flowOf(unreadable, following), handling(TestEvent1.TYPE) { message ->
+        val processor = EventProcessor.withMessages(flowOf<ReceivedMessage<Event>>(unreadable, following), handling(TestEvent1.TYPE) { message ->
             processed += message.value
             EventProcessingResult.Success
         }, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = failingTheTest)
