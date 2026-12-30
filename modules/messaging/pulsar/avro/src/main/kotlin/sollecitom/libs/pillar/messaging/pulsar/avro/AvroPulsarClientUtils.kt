@@ -18,7 +18,7 @@ import sollecitom.libs.swissknife.pulsar.messaging.adapter.ReadinessAwareMessage
  * acknowledges every message received before it from the topic. [options] are usually `eventConsumerOptions(environment)` (`messaging-pulsar-conventions`). Add it to the
  * service's readiness checks: it fails readiness only for what no retry fixes.
  */
-fun <EVENT : Event> PulsarClient.newMessageConsumer(topicAndSerde: TopicAndSerde<EVENT>, instanceInfo: InstanceInfo, options: PulsarStreamConsumerOptions = PulsarStreamConsumerOptions(), customize: StreamConsumerBuilder<GenericRecord>.() -> StreamConsumerBuilder<GenericRecord> = { this }): ReadinessAwareMessageConsumer<EVENT> = newMessageConsumer(topicAndSerde.serde, topicAndSerde.topic, instanceInfo, options, customize)
+fun <EVENT : Event> PulsarClient.newMessageConsumer(topicAndSerde: TopicAndSerde<EVENT>, instanceInfo: InstanceInfo, options: PulsarStreamConsumerOptions, customize: StreamConsumerBuilder<GenericRecord>.() -> StreamConsumerBuilder<GenericRecord> = { this }): ReadinessAwareMessageConsumer<EVENT> = newMessageConsumer(topicAndSerde.serde, topicAndSerde.topic, instanceInfo, options, customize)
 
 /** A producer of [topicAndSerde]'s events, named for [instanceInfo]. */
 fun <EVENT : Event> PulsarClient.newMessageProducer(topicAndSerde: TopicAndSerde<EVENT>, instanceInfo: InstanceInfo, customize: ProducerBuilder<EVENT>.() -> ProducerBuilder<EVENT> = { this }): MessageProducer<EVENT> = newMessageProducer(topicAndSerde.serde, topicAndSerde.topic, instanceInfo, customize)

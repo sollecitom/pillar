@@ -8,7 +8,10 @@ import assertk.all
 import assertk.assertions.containsExactly
 import assertk.assertions.each
 import assertk.assertions.isEqualTo
+import assertk.assertions.hasSize
+import assertk.assertions.isEmpty
 import assertk.assertions.isFalse
+import assertk.assertions.isSameInstanceAs
 import assertk.assertions.prop
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
@@ -256,8 +259,28 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
         following.awaitSuccessfulAck()
 
         assertThat(unreadable.delegate).wasAcknowledgedSuccessfully()
+        assertThat(unreadable.delegate.processingFailures).hasSize(2)
         assertThat(processed).containsExactly(event, following.value)
         assertThat(testScheduler.currentTime).isEqualTo((1 + 2).seconds.inWholeMilliseconds)
+    }
+
+    @Test
+    fun `a fatal failure reading a message's value halts the processor instead of retrying`() = runTest {
+
+        val overflow = StackOverflowError("Reading a value nested too deep")
+        val unreadable = testEvent1().asReceivedEventSpy().withValueFailing { overflow }
+        val halted = CompletableDeferred<Throwable>()
+        val processor = EventProcessor.withMessages(flowOf<ReceivedMessage<Event>>(unreadable), handling(TestEvent1.TYPE) { message ->
+            message.value
+            EventProcessingResult.Success
+        }, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = halted::complete)
+
+        processor.start()
+        val failure = halted.await()
+
+        assertThat(failure).isSameInstanceAs(overflow)
+        assertThat(unreadable.delegate.processingFailures).isEmpty()
+        assertThat(unreadable.delegate).wasNotAcknowledgedSuccessfully()
     }
 
     @Test
@@ -422,7 +445,7 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
     }
 
     /** A received message whose value fails to read [failedReads] times, as one this version of a service can't decode yet does, then reads as [delegate]'s. */
-    private class ValueFailingSpy(val delegate: ReceivedMessageSpy<out Event>, private val failedReads: Int) : ReceivedMessage<Event> by delegate {
+    private class ValueFailingSpy(val delegate: ReceivedMessageSpy<out Event>, private val failedReads: Int, private val failure: () -> Throwable) : ReceivedMessage<Event> by delegate {
 
         var reads = 0
             private set
@@ -430,12 +453,14 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
         override val value: Event
             get() {
                 reads++
-                if (reads <= failedReads) error("This version of the service can't read the value yet")
+                if (reads <= failedReads) throw failure()
                 return delegate.value
             }
     }
 
-    private fun ReceivedMessageSpy<out Event>.withValueReadableAfter(failedReads: Int) = ValueFailingSpy(delegate = this, failedReads = failedReads)
+    private fun ReceivedMessageSpy<out Event>.withValueReadableAfter(failedReads: Int) = ValueFailingSpy(delegate = this, failedReads = failedReads) { IllegalStateException("This version of the service can't read the value yet") }
+
+    private fun ReceivedMessageSpy<out Event>.withValueFailing(failure: () -> Throwable) = ValueFailingSpy(delegate = this, failedReads = Int.MAX_VALUE, failure = failure)
 
     private fun handlingBothTypes(process: suspend (ReceivedMessage<Event>) -> EventProcessingResult) = handling(TestEvent1.TYPE, TestEvent2.TYPE, process = process)
 

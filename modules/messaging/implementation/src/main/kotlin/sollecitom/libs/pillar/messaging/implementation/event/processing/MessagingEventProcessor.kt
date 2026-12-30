@@ -22,6 +22,8 @@ import sollecitom.libs.swissknife.messaging.domain.event.utils.eventType
 import sollecitom.libs.swissknife.messaging.domain.message.ReceivedMessage
 import sollecitom.libs.swissknife.messaging.domain.message.connector.MessageConnector
 import sollecitom.libs.swissknife.messaging.domain.message.properties.MessagePropertyNames
+import sollecitom.libs.swissknife.messaging.domain.text.OutsideText
+import sollecitom.libs.swissknife.kotlin.failure.policy.suspendCatchingFailures
 
 private class MessagingEventProcessor<in EVENT : Event>(
     private val handler: EventHandler<EVENT>,
@@ -64,20 +66,27 @@ private class MessagingEventProcessor<in EVENT : Event>(
         processWithForkedContext { handler(it) }
     }
 
-    private val ReceivedMessage<EVENT>.rawEventType get() = properties[propertyNames.forEvents.type]
+    // The key and the type header come from the producer, so they're escaped and capped before they're logged.
+    private val ReceivedMessage<EVENT>.loggedKey get() = key?.let(OutsideText::forLogs)
+    private val ReceivedMessage<EVENT>.loggedEventType get() = properties[propertyNames.forEvents.type]?.let(OutsideText::forLogs)
 
+    // Each attempt runs under the failure policy, so a fatal failure (running out of memory or stack, a class that can't link) is rethrown and reaches onFatalFailure from
+    // every path, mapping the value, the handler and the acknowledgement alike; everything else is retried in place, and shows in the message's source while it is.
     private suspend fun ReceivedMessage<EVENT>.retryingInPlace(action: suspend () -> Unit) {
 
         var retryDelay = retry.initialDelay
+        var attempt = 1
         while (true) {
-            try {
-                return action()
-            } catch (error: Throwable) {
-                currentCoroutineContext().ensureActive()
-                logger.error(error = error) { "Failed to process message with ID ${id.stringRepresentation}, key $key, and event type $rawEventType. Retrying it in $retryDelay" }
-                delay(retryDelay)
-                retryDelay = retry.delayAfter(retryDelay)
+            val failure = suspendCatchingFailures { action() }.exceptionOrNull()
+            if (failure == null) {
+                if (attempt > 1) processingEnded()
+                return
             }
+            logger.error(error = failure) { "Failed to process message with ID ${id.stringRepresentation}, key $loggedKey, and event type $loggedEventType. Retrying it in $retryDelay" }
+            processingFailed(failure, attempt, retryDelay)
+            delay(retryDelay)
+            retryDelay = retry.delayAfter(retryDelay)
+            attempt++
         }
     }
 
@@ -93,7 +102,8 @@ private class MessagingEventProcessor<in EVENT : Event>(
 /**
  * Creates an [EventProcessor] that consumes events from a [MessageConnector], processing each with a forked invocation context.
  * A message whose processing or acknowledgement fails, including one whose event type is missing, unreadable or in a version this service doesn't handle yet, is retried in place, waiting the [eventProcessingRetryInitialDelay] [environment] sets and doubling each wait up to its [eventProcessingRetryMaximumDelay]; values out of range are refused here.
- * [onFatalFailure] runs when the processor can't go on: its message source failed, as a fatal failure out of a consumer's receive() does; a service typically halts the process there, waiting as long as its configuration allows for an orderly exit.
+ * Each retry shows in the message's source while it lasts (a Pulsar consumer's health detail), so an instance stuck on one message is visible.
+ * [onFatalFailure] runs when the processor can't go on: its message source failed, as a fatal failure out of a consumer's receive() does, or a fatal failure (running out of memory or stack, a class that can't link) came out of processing or acknowledging a message; a service typically halts the process there, waiting as long as its configuration allows for an orderly exit.
  */
 context(generator: Generators)
 fun <EVENT : Event> EventProcessor.Companion.withMessageConnector(

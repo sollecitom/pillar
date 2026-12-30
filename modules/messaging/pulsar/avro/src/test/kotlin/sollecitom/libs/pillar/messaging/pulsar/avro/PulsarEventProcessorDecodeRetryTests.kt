@@ -1,6 +1,8 @@
 package sollecitom.libs.pillar.messaging.pulsar.avro
 
 import assertk.assertThat
+import assertk.assertions.any
+import assertk.assertions.contains
 import assertk.assertions.containsExactly
 import assertk.assertions.isFalse
 import eu.rekawek.toxiproxy.model.ToxicDirection
@@ -44,6 +46,7 @@ import sollecitom.libs.swissknife.pulsar.messaging.adapter.PulsarStreamConsumerO
 import sollecitom.libs.swissknife.pulsar.test.utils.ProxiedPulsar
 import sollecitom.libs.swissknife.pulsar.test.utils.admin
 import sollecitom.libs.swissknife.pulsar.test.utils.client
+import sollecitom.libs.swissknife.pulsar.test.utils.dispatching
 import sollecitom.libs.swissknife.pulsar.test.utils.ensureTopicExists
 import sollecitom.libs.swissknife.pulsar.test.utils.newPulsarContainer
 import sollecitom.libs.swissknife.pulsar.utils.newClient
@@ -100,21 +103,24 @@ class PulsarEventProcessorDecodeRetryTests : Generators by Generators.testProvid
         val consumer = client.newMessageConsumer(topicAndSerde, instance, options = PulsarStreamConsumerOptions(decodeRetry = DecodeRetry(initialDelay = 200.milliseconds, maximumDelay = 1.seconds))) { subscriptionInitialPosition(SubscriptionInitialPosition.EARLIEST) }
         consumer.start()
         val event = paint("red")
-        client.newMessageProducer(topicAndSerde, instance).also { producer -> producer.produce(topicAndSerde.toOutboundMessage(event)); producer.stop() }
-        delay(3.seconds)
+        admin.dispatching(topic, instance.groupName) { client.newMessageProducer(topicAndSerde, instance).also { producer -> producer.produce(topicAndSerde.toOutboundMessage(event)); producer.stop() } }
         val processed = Collections.synchronizedList(mutableListOf<String>())
         val halted = CompletableDeferred<Throwable>()
         val processor = EventProcessor.withMessages(consumer.messages, EventHandler.byType(mapOf(Paint.TYPE to ProcessEvent<Paint> { message -> processed += message.value.colour; EventProcessingResult.Success })), environment = Environment.EMPTY, onFatalFailure = halted::complete)
 
         disrupt()
         processor.start()
-        delay(10.seconds)
+        val healthWhileDisrupted = withTimeout(60.seconds) {
+            while (consumer.healthDetail.none { it.contains("retrying the decode") }) delay(100.milliseconds)
+            consumer.healthDetail
+        }
         val processedWhileDisrupted = processed.toList()
         restore()
         withTimeout(120.seconds) { while (processed.isEmpty()) delay(200) }
         processor.stop()
         consumer.stop()
 
+        assertThat(healthWhileDisrupted).any { it.contains("retrying the decode") }
         assertThat(processedWhileDisrupted).containsExactly()
         assertThat(processed.toList()).containsExactly("red")
         assertThat(halted.isCompleted).isFalse()
