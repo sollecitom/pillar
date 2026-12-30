@@ -25,8 +25,10 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.asFlow
 import java.util.concurrent.CompletionException
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
@@ -315,9 +317,15 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
 
         val untyped = ReceivedMessage.inMemorySpy<Event>(testEvent1())
 
-        val outcome = processingFor(10.minutes, untyped)
+        val outcome = processingFor(5.seconds, untyped)
 
         assertThat(outcome).neverProcessedOrAcknowledged()
+        assertThat(outcome.reports).containsExactly(
+            SourceReport.ProcessingFailed(attempt = 1, retryingIn = 1.seconds, at = 0.seconds),
+            SourceReport.ProcessingFailed(attempt = 2, retryingIn = 2.seconds, at = 1.seconds),
+            SourceReport.ProcessingFailed(attempt = 3, retryingIn = 4.seconds, at = (1 + 2).seconds),
+            SourceReport.ProcessingEnded(at = 5.seconds)
+        )
     }
 
     @Test
@@ -325,9 +333,15 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
 
         val malformed = ReceivedMessage.inMemorySpy<Event>(testEvent1(), properties = mapOf(AcmeMessagePropertyNames.forEvents.type to "not an event type"))
 
-        val outcome = processingFor(10.minutes, malformed)
+        val outcome = processingFor(5.seconds, malformed)
 
         assertThat(outcome).neverProcessedOrAcknowledged()
+        assertThat(outcome.reports).containsExactly(
+            SourceReport.ProcessingFailed(attempt = 1, retryingIn = 1.seconds, at = 0.seconds),
+            SourceReport.ProcessingFailed(attempt = 2, retryingIn = 2.seconds, at = 1.seconds),
+            SourceReport.ProcessingFailed(attempt = 3, retryingIn = 4.seconds, at = (1 + 2).seconds),
+            SourceReport.ProcessingEnded(at = 5.seconds)
+        )
     }
 
     @Test
@@ -335,9 +349,44 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
 
         val newerVersion = testEvent1(type = TestEvent1.TYPE.copy(version = 2.let(::IntVersion))).asReceivedEventSpy()
 
-        val outcome = processingFor(10.minutes, newerVersion)
+        val outcome = processingFor(5.seconds, newerVersion)
 
         assertThat(outcome).neverProcessedOrAcknowledged()
+        assertThat(outcome.reports).containsExactly(
+            SourceReport.ProcessingFailed(attempt = 1, retryingIn = 1.seconds, at = 0.seconds),
+            SourceReport.ProcessingFailed(attempt = 2, retryingIn = 2.seconds, at = 1.seconds),
+            SourceReport.ProcessingFailed(attempt = 3, retryingIn = 4.seconds, at = (1 + 2).seconds),
+            SourceReport.ProcessingEnded(at = 5.seconds)
+        )
+    }
+
+    @Test
+    fun `an unknown version of a handled event type is retried in place until the handler handles it, before the next one is processed`() = runTest {
+
+        val event = testEvent1(type = TestEvent1.TYPE.copy(version = 2.let(::IntVersion)))
+        val newerVersion = event.asReceivedEventSpy().withSourceReportsRecorded(testScheduler)
+        val following = testEvent1().asReceivedEventSpy()
+        val processed = mutableListOf<Event>()
+        val process: suspend (ReceivedMessage<Event>) -> EventProcessingResult = { message ->
+            processed += message.value
+            EventProcessingResult.Success
+        }
+        val handler = UpgradableEventHandler(handling(TestEvent1.TYPE, process = process))
+        val processor = EventProcessor.withMessages(flowOf<ReceivedMessage<Event>>(newerVersion, following), handler, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = failingTheTest)
+        processor.start()
+        delay(5.seconds)
+
+        handler.upgradeTo(handling(TestEvent1.TYPE, event.type, process = process))
+        following.awaitSuccessfulAck()
+
+        assertThat(newerVersion.reports).containsExactly(
+            SourceReport.ProcessingFailed(attempt = 1, retryingIn = 1.seconds, at = 0.seconds),
+            SourceReport.ProcessingFailed(attempt = 2, retryingIn = 2.seconds, at = 1.seconds),
+            SourceReport.ProcessingFailed(attempt = 3, retryingIn = 4.seconds, at = (1 + 2).seconds),
+            SourceReport.ProcessingEnded(at = (1 + 2 + 4).seconds)
+        )
+        assertThat(newerVersion.delegate).wasAcknowledgedSuccessfully()
+        assertThat(processed).containsExactly(event, following.value)
     }
 
     @Test
@@ -345,9 +394,15 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
 
         val mislabelled = ReceivedMessage.inMemorySpy<Event>(testEvent2(), properties = mapOf(AcmeMessagePropertyNames.forEvents.type to TestEvent1.TYPE.stringValue))
 
-        val outcome = processingFor(10.minutes, mislabelled)
+        val outcome = processingFor(5.seconds, mislabelled)
 
         assertThat(outcome).neverProcessedOrAcknowledged()
+        assertThat(outcome.reports).containsExactly(
+            SourceReport.ProcessingFailed(attempt = 1, retryingIn = 1.seconds, at = 0.seconds),
+            SourceReport.ProcessingFailed(attempt = 2, retryingIn = 2.seconds, at = 1.seconds),
+            SourceReport.ProcessingFailed(attempt = 3, retryingIn = 4.seconds, at = (1 + 2).seconds),
+            SourceReport.ProcessingEnded(at = 5.seconds)
+        )
     }
 
     @Test
@@ -537,20 +592,34 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
         }
     }
 
+    private class UpgradableEventHandler<EVENT : Event>(private var current: EventHandler<EVENT>) : EventHandler<EVENT> {
+
+        override val handledTypes: Set<Happening.Type> get() = current.handledTypes
+
+        fun upgradeTo(upgraded: EventHandler<EVENT>) {
+
+            current = upgraded
+        }
+
+        context(invocationContext: InvocationContext<*>)
+        override suspend fun invoke(event: ReceivedMessage<EVENT>) = current(event)
+    }
+
     /** Runs a processor handling both test types over [message] and a valid one after it for [duration], then stops it and reports what happened. */
     private suspend fun TestScope.processingFor(duration: Duration, message: ReceivedMessageSpy<out Event>): ProcessingOutcome {
 
+        val recorded = message.withSourceReportsRecorded(testScheduler)
         val following = testEvent1().asReceivedEventSpy()
         val handler = CountingEventHandler(handlingBothTypes { EventProcessingResult.Success })
         val halted = CompletableDeferred<Throwable>()
-        val processor = EventProcessor.withMessages(flowOf<ReceivedMessage<Event>>(message, following), handler, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = halted::complete)
+        val processor = EventProcessor.withMessages(flowOf<ReceivedMessage<Event>>(recorded, following), handler, scope = backgroundScope, environment = Environment.EMPTY, onFatalFailure = halted::complete)
         processor.start()
         delay(duration)
         processor.stop()
-        return ProcessingOutcome(message = message, following = following, handlerInvocations = handler.invocations, halted = halted.isCompleted)
+        return ProcessingOutcome(message = message, following = following, handlerInvocations = handler.invocations, halted = halted.isCompleted, reports = recorded.reports)
     }
 
-    private data class ProcessingOutcome(val message: ReceivedMessageSpy<*>, val following: ReceivedMessageSpy<*>, val handlerInvocations: Int, val halted: Boolean)
+    private data class ProcessingOutcome(val message: ReceivedMessageSpy<*>, val following: ReceivedMessageSpy<*>, val handlerInvocations: Int, val halted: Boolean, val reports: List<SourceReport>)
 
     private fun Assert<ProcessingOutcome>.neverProcessedOrAcknowledged() = all {
         prop(ProcessingOutcome::halted).isFalse()
@@ -576,6 +645,34 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
     private fun ReceivedMessageSpy<out Event>.withValueReadableAfter(failedReads: Int) = ValueFailingSpy(delegate = this, failedReads = failedReads) { IllegalStateException("This version of the service can't read the value yet") }
 
     private fun ReceivedMessageSpy<out Event>.withValueFailing(failure: () -> Throwable) = ValueFailingSpy(delegate = this, failedReads = Int.MAX_VALUE, failure = failure)
+
+    // What the message's source hears of its retries, as a Pulsar consumer's health detail shows them, and when, by the test's virtual time.
+    private class SourceReportsSpy(val delegate: ReceivedMessageSpy<out Event>, private val scheduler: TestCoroutineScheduler) : ReceivedMessage<Event> by delegate {
+
+        private val recorded = CopyOnWriteArrayList<SourceReport>()
+        val reports: List<SourceReport> get() = recorded.toList()
+
+        override fun processingFailed(failure: Throwable, attempt: Int, retryingIn: Duration) {
+
+            recorded += SourceReport.ProcessingFailed(attempt = attempt, retryingIn = retryingIn, at = scheduler.currentTime.milliseconds)
+            delegate.processingFailed(failure, attempt, retryingIn)
+        }
+
+        override fun processingEnded() {
+
+            recorded += SourceReport.ProcessingEnded(at = scheduler.currentTime.milliseconds)
+            delegate.processingEnded()
+        }
+    }
+
+    private sealed interface SourceReport {
+
+        data class ProcessingFailed(val attempt: Int, val retryingIn: Duration, val at: Duration) : SourceReport
+
+        data class ProcessingEnded(val at: Duration) : SourceReport
+    }
+
+    private fun ReceivedMessageSpy<out Event>.withSourceReportsRecorded(scheduler: TestCoroutineScheduler) = SourceReportsSpy(delegate = this, scheduler = scheduler)
 
     private fun handlingBothTypes(process: suspend (ReceivedMessage<Event>) -> EventProcessingResult) = handling(TestEvent1.TYPE, TestEvent2.TYPE, process = process)
 
