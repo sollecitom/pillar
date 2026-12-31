@@ -38,7 +38,6 @@ import sollecitom.libs.swissknife.pulsar.test.utils.ensureTopicExists
 import sollecitom.libs.swissknife.pulsar.test.utils.newPulsarContainer
 import sollecitom.libs.swissknife.pulsar.utils.newClient
 import sollecitom.libs.swissknife.pulsar.domain.PulsarClientConfiguration
-import sollecitom.libs.swissknife.test.utils.execution.utils.test
 import org.apache.pulsar.client.admin.PulsarAdmin
 import java.util.Collections
 import java.util.UUID
@@ -54,7 +53,7 @@ import kotlin.time.Duration.Companion.seconds
 class PulsarEventProcessorDecodeRetryTests : Generators by Generators.testProvider {
 
     @Test
-    fun `a broker paused during the first schema fetch delays the event until it's back, without halting the processor`() = test(timeout = 240.seconds) {
+    suspend fun `a broker paused during the first schema fetch delays the event until it's back, without halting the processor`(): Unit = withTimeout(240.seconds) {
 
         val pulsar = newPulsarContainer().apply { start() }
         try {
@@ -69,7 +68,7 @@ class PulsarEventProcessorDecodeRetryTests : Generators by Generators.testProvid
     }
 
     @Test
-    fun `a connection dropped during the first schema fetch delays the event until it can reconnect, without halting the processor`() = test(timeout = 240.seconds) {
+    suspend fun `a connection dropped during the first schema fetch delays the event until it can reconnect, without halting the processor`(): Unit = withTimeout(240.seconds) {
 
         ProxiedPulsar.start().use { proxied ->
             val configuration = PulsarClientConfiguration(root = "pulsar")
