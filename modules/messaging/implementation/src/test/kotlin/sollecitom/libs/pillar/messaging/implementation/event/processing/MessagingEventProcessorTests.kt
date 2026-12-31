@@ -73,7 +73,7 @@ import kotlin.time.Instant
 class MessagingEventProcessorTests : Generators by Generators.Companion.testProvider {
 
     @Test
-    fun `processing events by reacting to them at application level`() = testWithInvocationContext {
+    suspend fun `processing events by reacting to them at application level`(): Unit = testWithInvocationContext {
 
         val messages = listOf<ReceivedMessageSpy<Event>>(testEvent1().asReceivedEventSpy(), testEvent2().asReceivedEventSpy())
 
@@ -83,7 +83,7 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
     }
 
     @Test
-    fun `processing events by ignoring them at application level`() = testWithInvocationContext {
+    suspend fun `processing events by ignoring them at application level`(): Unit = testWithInvocationContext {
 
         val messages = listOf<ReceivedMessageSpy<Event>>(testEvent1().asReceivedEventSpy(), testEvent2().asReceivedEventSpy())
 
@@ -93,7 +93,7 @@ class MessagingEventProcessorTests : Generators by Generators.Companion.testProv
     }
 
     @Test
-    fun `events are dispatched to the handler registered for their type`() = testWithInvocationContext {
+    suspend fun `events are dispatched to the handler registered for their type`(): Unit = testWithInvocationContext {
 
         val event1 = testEvent1()
         val event2 = testEvent2()
