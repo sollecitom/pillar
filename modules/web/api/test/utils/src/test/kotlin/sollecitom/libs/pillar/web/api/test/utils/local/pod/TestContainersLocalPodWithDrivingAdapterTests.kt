@@ -3,7 +3,6 @@ package sollecitom.libs.pillar.web.api.test.utils.local.pod
 import sollecitom.libs.swissknife.kotlin.failure.policy.suspendCatchingFailures
 import assertk.assertThat
 import assertk.assertions.isTrue
-import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS
@@ -19,7 +18,7 @@ import sollecitom.libs.swissknife.web.service.domain.WithWebInterface
 class TestContainersLocalPodWithDrivingAdapterTests {
 
     @Test
-    fun `stopping a pod whose first container fails to stop`() = runTest {
+    suspend fun `stopping a pod whose first container fails to stop`() {
 
         val failing = ContainerStandIn(image = "failing", failure = IllegalStateException("The container would not stop"))
         val healthy = ContainerStandIn(image = "healthy")
